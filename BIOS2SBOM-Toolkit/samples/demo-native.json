@@ -1,0 +1,40 @@
+{
+  "_class": "FirmwareVolumeFinder",
+  "volumes": [
+    {
+      "_class": "FirmwareVolume",
+      "filesystem": {
+        "_class": "FirmwareFileSystem",
+        "files": [
+          {
+            "_class": "FirmwareFileSystemFile",
+            "guid": "9e21fd93-9c72-4c15-8c4b-e77f1db2d792",
+            "fshash": "26df5418244393be9fcd13c919fd17d93509898f8807aa5603a61be465714057",
+            "data": {
+              "_class": "PEExecutable",
+              "fshash": "aa1e0b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff"
+            }
+          },
+          {
+            "_class": "FirmwareFileSystemFile",
+            "guid": "f7fde4a6-294c-493c-b50f-9734553bb757",
+            "fshash": "fb48277244a170e3bef553eec3d4b250d2c8594a1f5f4d95cf0ae98e682771b4"
+          }
+        ]
+      }
+    },
+    {
+      "_class": "FirmwareVolume",
+      "filesystem": {
+        "_class": "FirmwareFileSystem",
+        "files": [
+          {
+            "_class": "FreeformFile",
+            "guid": "1b45cc0a-156a-428a-af62-49864da0e6e6",
+            "fshash": "1122334455667788990011223344556677889900112233445566778899001122"
+          }
+        ]
+      }
+    }
+  ]
+}

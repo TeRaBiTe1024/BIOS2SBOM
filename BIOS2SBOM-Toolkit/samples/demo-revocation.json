@@ -1,0 +1,11 @@
+{
+  "entries": [
+    {
+      "hash": "fb48277244a170e3bef553eec3d4b250d2c8594a1f5f4d95cf0ae98e682771b4",
+      "cve": "CVE-2099-0002",
+      "severity": "medium",
+      "description": "simulated-vulnerable-module-B",
+      "advisory": "https://example.org/advisory/2099-0002"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# BIOS2SBOM Toolkit demo revocation / known-bad list (SHA-256).
+# One hash per line; '#' starts a comment; optional trailing tokens are
+# parsed into cve / severity / free-text description.
+26df5418244393be9fcd13c919fd17d93509898f8807aa5603a61be465714057  CVE-2099-0001  high    simulated-vulnerable-module-A
+fb48277244a170e3bef553eec3d4b250d2c8594a1f5f4d95cf0ae98e682771b4  CVE-2099-0002  medium  simulated-vulnerable-module-B
+0000000000000000000000000000000000000000000000000000000000000000  info            sanity-entry-should-not-match

@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bios2sbom-toolkit"
+version = "1.0.0"
+description = "Generate, convert, scan and visualize SBOMs, including from a BIOS/UEFI image."
+requires-python = ">=3.10"
+readme = "README.md"
+license = { file = "LICENSE" }
+keywords = ["sbom", "cyclonedx", "spdx", "swid", "coswid", "uefi", "bios",
+            "firmware", "security", "revocation", "dbx"]
+authors = [{ name = "João Alfredo Holanda Bessa Neto" }]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Information Technology",
+  "Topic :: Security",
+  "Programming Language :: Python :: 3",
+]
+# The core (conversion + visualization + revocation) has no runtime
+# dependencies beyond the Python standard library.
+dependencies = []
+
+[project.optional-dependencies]
+# Full-fidelity BIOS parsing via cert-uefi-parser (CERT/SEI, CMU).
+firmware = ["cert-uefi-parser", "cert-uefi-support", "pefile"]
+# Binary CoSWID/uSWID encoding via the fwupd uswid reference library.
+coswid = ["uswid"]
+# Authenticode SHA-256 (for matching Microsoft dbx) via pefile.
+authenticode = ["pefile"]
+
+[project.scripts]
+bios2sbom = "bios2sbom.cli:main"
+
+[project.urls]
+Repository = "https://github.com/CERTCC/cert-uefi-parser"
+
+[tool.setuptools]
+packages = ["bios2sbom", "bios2sbom.formats"]
+
+[tool.setuptools.package-data]
+bios2sbom = ["web/*.html"]

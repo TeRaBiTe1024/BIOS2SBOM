@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIOS2SBOM Toolkit</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --panel2:#243449; --ink:#e2e8f0;
+          --muted:#94a3b8; --accent:#38bdf8; --ok:#4ade80; --bad:#f87171;
+          --border:#334155; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg);
+         color:var(--ink); }
+  header { padding:18px 24px; border-bottom:1px solid var(--border);
+           background:linear-gradient(90deg,#0b1220,#152036); }
+  header h1 { margin:0; font-size:20px; letter-spacing:.3px; }
+  header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+  .wrap { max-width:1100px; margin:0 auto; padding:20px; }
+  .grid { display:grid; grid-template-columns:340px 1fr; gap:20px; }
+  .grid > * { min-width: 0; }
+  @media (max-width:820px){ .grid{ grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--border);
+          border-radius:10px; padding:16px; }
+  .card h2 { margin:0 0 12px; font-size:14px; text-transform:uppercase;
+             letter-spacing:.6px; color:var(--accent); }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  select, input[type=text] { width:100%; padding:8px; border-radius:6px;
+    border:1px solid var(--border); background:var(--panel2); color:var(--ink); }
+  input[type=file]{ width:100%; font-size:12px; color:var(--muted); }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+  .tab { padding:7px 12px; border-radius:6px; border:1px solid var(--border);
+         background:var(--panel2); cursor:pointer; font-size:13px; }
+  .tab.active { background:var(--accent); color:#052132; font-weight:600;
+                border-color:var(--accent); }
+  button.go { margin-top:14px; width:100%; padding:10px; border:none;
+    border-radius:7px; background:var(--accent); color:#04202f; font-weight:700;
+    cursor:pointer; font-size:14px; }
+  button.go:disabled { opacity:.5; cursor:default; }
+  .hidden { display:none; }
+  pre { background:#0b1220; border:1px solid var(--border); border-radius:8px;
+        padding:12px; overflow:auto; max-height:520px; font-size:12px;
+        white-space:pre-wrap; word-break:break-word; }
+  .imgcard { background:#fff; border-radius:8px; padding:8px; margin-bottom:14px;
+             overflow:auto; }
+  .imgcard h3 { margin:2px 6px 8px; color:#1f2937; font-size:13px; }
+  .imgcard .bar { display:flex; justify-content:space-between; align-items:center; }
+  .imgcard a { font-size:12px; color:#0369a1; }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 14px; }
+  .pill { background:var(--panel2); border:1px solid var(--border);
+          border-radius:20px; padding:4px 12px; font-size:12px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th,td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--border);
+          vertical-align:top; }
+  th { color:var(--accent); }
+  .match { color:var(--bad); font-weight:700; }
+  .nomatch { color:var(--ok); font-weight:700; }
+  code.mono { font-family:Consolas,monospace; font-size:11px; color:var(--muted);
+              word-break:break-all; }
+  .feat { font-size:11px; color:var(--muted); margin-top:8px; }
+  .feat b.on{ color:var(--ok);} .feat b.off{ color:var(--bad);}
+  .note { font-size:11px; color:var(--muted); margin-top:6px; line-height:1.4; }
+  .err { color:var(--bad); }
+  .dl { margin-top:8px; }
+  .dl a { color:var(--accent); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>BIOS2SBOM Toolkit</h1>
+  <p>Gera, converte, visualiza e audita SBOMs — inclusive a partir de uma imagem de BIOS/UEFI.</p>
+</header>
+<div class="wrap">
+  <div class="grid">
+    <div class="card">
+      <h2>Entrada</h2>
+      <div class="tabs" id="tabs">
+        <div class="tab active" data-op="convert">Converter</div>
+        <div class="tab" data-op="visualize">Visualizar</div>
+        <div class="tab" data-op="scan">Revogação</div>
+      </div>
+
+      <label>Arquivo (SBOM ou BIOS/UEFI .bin)</label>
+      <input type="file" id="file">
+
+      <label>Formato de origem</label>
+      <select id="from">
+        <option value="">Detectar automaticamente</option>
+        <option value="firmware">Forçar BIOS/UEFI (gerar SBOM)</option>
+        <option value="cyclonedx-json">CycloneDX (JSON)</option>
+        <option value="cyclonedx-xml">CycloneDX (XML)</option>
+        <option value="spdx-json">SPDX (JSON)</option>
+        <option value="spdx-tv">SPDX (tag-value)</option>
+        <option value="swid">SWID (XML)</option>
+        <option value="coswid">CoSWID/uSWID</option>
+        <option value="uefi-native">cert-uefi-parser (árvore nativa)</option>
+      </select>
+
+      <div id="opt-convert">
+        <label>Formato de destino</label>
+        <select id="to">
+          <option value="cyclonedx-json">CycloneDX 1.5 (JSON)</option>
+          <option value="cyclonedx-xml">CycloneDX 1.5 (XML)</option>
+          <option value="spdx-json">SPDX 2.3 (JSON)</option>
+          <option value="spdx-tv">SPDX 2.3 (tag-value)</option>
+          <option value="swid">SWID / ISO-IEC 19770-2 (XML)</option>
+          <option value="coswid">CoSWID / uSWID (binário, opcional)</option>
+        </select>
+      </div>
+
+      <div id="opt-visualize" class="hidden">
+        <label>Profundidade máxima</label>
+        <input type="text" id="max_depth" value="3">
+        <label>Máx. de filhos por nó</label>
+        <input type="text" id="max_children" value="12">
+      </div>
+
+      <div id="opt-scan" class="hidden">
+        <label>Listas de revogação / módulos vulneráveis (.txt/.json/.esl/.bin)</label>
+        <input type="file" id="lists" multiple>
+      </div>
+
+      <label>Nome do SBOM (opcional)</label>
+      <input type="text" id="name" placeholder="derivado do arquivo">
+
+      <button class="go" id="run">Executar</button>
+      <div class="feat" id="feat"></div>
+      <div class="note">O processamento ocorre localmente no servidor iniciado por
+        <code class="mono">bios2sbom serve</code>. Nenhum dado é enviado para a Internet.</div>
+    </div>
+
+    <div class="card">
+      <h2 id="result-title">Resultado</h2>
+      <div id="status" class="note"></div>
+      <div id="stats" class="stats"></div>
+      <div id="output"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let op = "convert";
+const $ = (id) => document.getElementById(id);
+
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+  t.classList.add("active");
+  op = t.dataset.op;
+  $("opt-convert").classList.toggle("hidden", op !== "convert");
+  $("opt-visualize").classList.toggle("hidden", op !== "visualize");
+  $("opt-scan").classList.toggle("hidden", op !== "scan");
+  $("run").textContent = op === "convert" ? "Converter"
+     : op === "visualize" ? "Gerar imagens" : "Auditar";
+});
+
+fetch("/api/formats").then(r => r.json()).then(d => {
+  const f = d.features;
+  const dot = (b) => `<b class="${b?'on':'off'}">${b?'disponível':'ausente'}</b>`;
+  $("feat").innerHTML =
+    `cert-uefi-parser: ${dot(f.cert_uefi_parser)} &nbsp;·&nbsp; ` +
+    `CoSWID/uSWID: ${dot(f.coswid)} &nbsp;·&nbsp; ` +
+    `Authenticode (pefile): ${dot(f.pefile_authenticode)}`;
+}).catch(()=>{});
+
+function statsPills(s){
+  if(!s) return "";
+  let h = `<span class="pill">${s.components} componentes</span>`+
+          `<span class="pill">${s.hashed} com hash</span>`+
+          `<span class="pill">${s.distinct_sha256} SHA-256 distintos</span>`;
+  return h;
+}
+
+$("run").onclick = async () => {
+  const file = $("file").files[0];
+  if(!file){ $("status").innerHTML = '<span class="err">Selecione um arquivo.</span>'; return; }
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("from", $("from").value);
+  fd.append("name", $("name").value);
+  const btn = $("run"); btn.disabled = true;
+  $("status").textContent = "Processando…"; $("output").innerHTML=""; $("stats").innerHTML="";
+  try {
+    if(op === "convert"){
+      fd.append("to", $("to").value);
+      const r = await fetch("/api/convert", {method:"POST", body:fd});
+      const d = await r.json();
+      if(!d.ok) throw new Error(d.error||"falha");
+      $("stats").innerHTML = statsPills(d.stats);
+      const text = d.base64 ? atob(d.content) : d.content;
+      const blob = new Blob([d.base64 ? Uint8Array.from(text,c=>c.charCodeAt(0)) : text]);
+      const url = URL.createObjectURL(blob);
+      $("output").innerHTML =
+        `<div class="dl"><a href="${url}" download="${d.filename}">⬇ baixar ${d.filename}</a></div>`+
+        `<pre>${escapeHtml(d.base64 ? "(binário CoSWID/uSWID — use o link de download)" : d.content).slice(0,200000)}</pre>`;
+      $("status").innerHTML = `Origem detectada: <code class="mono">${d.source_format||"?"}</code> → destino <code class="mono">${d.format}</code>`;
+    } else if(op === "visualize"){
+      fd.append("max_depth", $("max_depth").value);
+      fd.append("max_children", $("max_children").value);
+      const r = await fetch("/api/visualize", {method:"POST", body:fd});
+      const d = await r.json();
+      if(!d.ok) throw new Error(d.error||"falha");
+      $("stats").innerHTML = statsPills(d.stats);
+      $("status").innerHTML = `${d.images.length} imagem(ns) em múltiplas escalas · origem <code class="mono">${d.source_format||"?"}</code>`;
+      $("output").innerHTML = d.images.map(im => {
+        const b64 = btoa(unescape(encodeURIComponent(im.svg)));
+        return `<div class="imgcard"><div class="bar"><h3>${escapeHtml(im.title)}</h3>`+
+          `<a href="data:image/svg+xml;base64,${b64}" download="${im.slug}.svg">⬇ SVG</a></div>${im.svg}</div>`;
+      }).join("");
+    } else {
+      for(const lf of $("lists").files) fd.append("lists", lf);
+      const r = await fetch("/api/scan", {method:"POST", body:fd});
+      const d = await r.json();
+      if(!d.ok) throw new Error(d.error||"falha");
+      $("stats").innerHTML = statsPills({components:d.sbom_components, hashed:d.sbom_components, distinct_sha256:d.sbom_distinct_sha256});
+      const n = d.matches.length;
+      $("status").innerHTML = `${d.revocation_entries_loaded} entrada(s) carregada(s) · `+
+        (n ? `<span class="match">${n} CORRESPONDÊNCIA(S)</span>` : `<span class="nomatch">nenhuma correspondência</span>`);
+      if(n){
+        const imgs = (d.images||[]).map(im => {
+          const b64 = btoa(unescape(encodeURIComponent(im.svg)));
+          return `<div class="imgcard"><div class="bar"><h3>${escapeHtml(im.title)}</h3>`+
+            `<a href="data:image/svg+xml;base64,${b64}" download="${im.slug}.svg">⬇ SVG</a></div>${im.svg}</div>`;
+        }).join("");
+        $("output").innerHTML = imgs +
+          `<table><tr><th>Módulo afetado</th><th>SHA-256</th><th>Origem/CVE</th></tr>`+
+          d.matches.map(m=>`<tr><td>${escapeHtml(m.name||"")}<br><code class="mono">${escapeHtml(m.uefi_class||m.type||"")}</code></td>`+
+            `<td><code class="mono">${m.hash}</code></td>`+
+            `<td>${escapeHtml(m.revocation.cve||m.revocation.source||"")} ${escapeHtml(m.revocation.severity||"")}</td></tr>`).join("")+
+          `</table>`;
+      } else {
+        $("output").innerHTML = `<pre>${escapeHtml(JSON.stringify(d, null, 2)).slice(0,120000)}</pre>`;
+      }
+    }
+  } catch(e){
+    $("status").innerHTML = `<span class="err">Erro: ${escapeHtml(e.message)}</span>`;
+  } finally { btn.disabled = false; }
+};
+
+function escapeHtml(s){ return (s==null?"":String(s)).replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+</script>
+</body>
+</html>

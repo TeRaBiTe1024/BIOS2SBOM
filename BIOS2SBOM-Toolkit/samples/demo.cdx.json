@@ -1,0 +1,34 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:8f6b8a2e-2f2a-4c1a-9f7e-2b1c9d4e5f60",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-15T12:00:00+00:00",
+    "tools": [{"vendor": "demo", "name": "handmade", "version": "1"}],
+    "component": {
+      "type": "firmware",
+      "bom-ref": "root:demo-firmware",
+      "name": "demo-firmware"
+    }
+  },
+  "components": [
+    {
+      "type": "firmware",
+      "bom-ref": "26df5418244393be9fcd13c919fd17d93509898f8807aa5603a61be465714057",
+      "name": "FirmwareFileSystemFile:9e21fd93",
+      "hashes": [{"alg": "SHA-256", "content": "26df5418244393be9fcd13c919fd17d93509898f8807aa5603a61be465714057"}],
+      "properties": [{"name": "uefi:guid", "value": "9e21fd93-9c72-4c15-8c4b-e77f1db2d792"}]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/openssl@1.1.1k",
+      "name": "openssl",
+      "version": "1.1.1k",
+      "purl": "pkg:generic/openssl@1.1.1k",
+      "cpe": "cpe:2.3:a:openssl:openssl:1.1.1k:*:*:*:*:*:*:*",
+      "licenses": [{"license": {"name": "Apache-2.0"}}],
+      "hashes": [{"alg": "SHA-256", "content": "fb48277244a170e3bef553eec3d4b250d2c8594a1f5f4d95cf0ae98e682771b4"}]
+    }
+  ]
+}

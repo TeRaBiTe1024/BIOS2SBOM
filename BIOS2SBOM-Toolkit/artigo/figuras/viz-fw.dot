@@ -1,0 +1,20 @@
+digraph sbom {
+  graph [rankdir=LR, bgcolor=white, fontname="Helvetica"];
+  node  [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=10];
+  edge  [color="#90a4ae"];
+  n1 [label="lnvgy_fw_uefi_pse144o-2.52_a", fillcolor="#eceff1"];
+  n2 [label="PE@0x00c0018c", fillcolor="#9bf6ff"];
+  n1 -> n2;
+  n3 [label="PE@0x00c0128c", fillcolor="#9bf6ff"];
+  n1 -> n3;
+  n4 [label="PE@0x00c04dcc", fillcolor="#9bf6ff"];
+  n1 -> n4;
+  n5 [label="PE@0x00c08ec4", fillcolor="#9bf6ff"];
+  n1 -> n5;
+  n6 [label="PE@0x00c2cb64", fillcolor="#9bf6ff"];
+  n1 -> n6;
+  n7 [label="PE@0x00c2fe1c", fillcolor="#9bf6ff"];
+  n1 -> n7;
+  n8 [label="… +64 more", fillcolor="#e0e0e0", style="filled,dashed"];
+  n1 -> n8;
+}
