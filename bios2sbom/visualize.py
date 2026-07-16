@@ -372,7 +372,7 @@ def render(doc: Document, max_depth: int = 3, max_children: int = 12
     root_comp = _display_root(doc)
 
     overview = _build(root_comp, 0, max_depth, max_children, is_root=True)
-    images.append(("overview", f"Overview — {doc.name}",
+    images.append(("overview", f"Overview: {doc.name}",
                    _emit_svg(overview, f"SBOM overview: {doc.name} "
                              f"({doc.stats()['components']} components)")))
 

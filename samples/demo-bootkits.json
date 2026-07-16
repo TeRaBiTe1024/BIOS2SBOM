@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "hash": "1e734f3f6ac47375ab56b4a22469251ddcbb6aa246882e2b1fded67eaf558a75",
+      "module": "BootMgrShim",
+      "cve": "CVE-2022-21894",
+      "severity": "critical",
+      "description": "Secure-Boot-bypass Baton-Drop explorado pelo bootkit BlackLotus",
+      "advisory": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2022-21894"
+    },
+    {
+      "hash": "38d2b3846ce581503232b87c5042b12000c86c44c118a77baffaef81501d6d5c",
+      "module": "NvramCfgDxe",
+      "cve": "CVE-2022-3430",
+      "severity": "high",
+      "description": "variavel-NVRAM-permite-desativar-Secure-Boot (Lenovo)",
+      "advisory": "https://nvd.nist.gov/vuln/detail/CVE-2022-3430"
+    },
+    {
+      "hash": "b864f8a0a95afc0f321407af4d170cea89450818087855f4f16fee12e1fbf28c",
+      "module": "LogoRenderDxe",
+      "cve": "CVE-2023-40238",
+      "severity": "high",
+      "description": "parser-de-imagem-de-logotipo vulneravel (LogoFAIL)",
+      "advisory": "https://www.binarly.io/blog/logofail"
+    }
+  ]
+}

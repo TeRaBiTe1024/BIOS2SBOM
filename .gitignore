@@ -5,8 +5,8 @@ __pycache__/
 build/
 dist/
 
-# runtime scratch
-bios2sbom/.uploads/
+# runtime scratch (uploads da interface web vão para o diretório temporário
+# do sistema desde a versão 1.1.0)
 _demo_out/
 tests/_tmp*.bin
 tests/_tmp*.esl

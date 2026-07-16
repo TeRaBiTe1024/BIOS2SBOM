@@ -110,6 +110,25 @@ def _iter_pe_images(blob: bytes):
             continue
 
 
+def _infer_pe_name(pe_bytes: bytes) -> Optional[str]:
+    """Best-effort module name from an embedded PDB debug path.
+
+    UEFI DXE/PEI modules built with common toolchains keep their PDB path in
+    the debug directory (e.g. ``...\\Build\\...\\UsbCoreDxe.pdb``); the file
+    stem is the module's build name. Purely textual scan, no PE parsing.
+    """
+    idx = pe_bytes.find(b".pdb")
+    if idx < 0:
+        return None
+    start = idx
+    while (start > 0 and idx - start < 64
+           and 0x20 <= pe_bytes[start - 1] < 0x7f
+           and pe_bytes[start - 1:start] not in (b"\\", b"/", b":", b'"')):
+        start -= 1
+    stem = pe_bytes[start:idx].decode("ascii", "replace").strip()
+    return stem or None
+
+
 def _builtin_scan(data: bytes, name: str) -> Document:
     doc = Document(name=name, source_format="uefi-builtin")
     root = Component(name=name, comp_type="firmware", ref=f"root:{name}")
@@ -125,15 +144,22 @@ def _builtin_scan(data: bytes, name: str) -> Document:
             continue
         seen.add(raw)
         n += 1
-        comp = Component(name=f"PE@{off:#010x}", comp_type="firmware", ref=raw)
+        inferred = _infer_pe_name(pe_bytes)
+        comp = Component(name=inferred or f"PE@{off:#010x}",
+                         comp_type="firmware", ref=raw)
         comp.set_property("uefi:class", "PEExecutable")
         comp.set_property("uefi:pe-offset", f"{off:#010x}")
         comp.set_property("size", str(size))
+        if inferred:
+            comp.set_property("uefi:pdb-name", inferred + ".pdb")
         comp.hashes.append(Hash("SHA-256", raw))
         if use_auth:
             try:
-                comp.hashes.append(Hash("SHA-256", authenticode.authenticode_sha256(pe_bytes)))
-                comp.set_property("uefi:authenticode", "sha256")
+                auth = authenticode.authenticode_sha256(pe_bytes)
+                comp.hashes.append(Hash("SHA-256", auth))
+                # keep the value in a named property so readers (and the scan
+                # report) can tell the Authenticode digest from the raw one
+                comp.set_property("uefi:authenticode-sha256", auth)
             except Exception:
                 pass
         root.children.append(comp)

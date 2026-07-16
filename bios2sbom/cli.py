@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import convert as C
 from . import firmware, revocation, visualize
-from .model import Document
+from .model import Document, TOOL_NAME, TOOL_VERSION
 
 
 def _load_any(path: str, hint: str | None, name: str | None,
@@ -67,6 +67,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
     result = revocation.scan(doc, [Path(p) for p in args.list])
     _write_output(json.dumps(result, indent=2, ensure_ascii=False), args.output)
     sys.stderr.write(f"[scan] {len(result['matches'])} match(es)\n")
+    if result["matches_by_severity"]:
+        summary = ", ".join(f"{sev}: {n}" for sev, n in
+                            sorted(result["matches_by_severity"].items()))
+        sys.stderr.write(f"[scan] by severity: {summary}\n")
     if args.viz_out:
         matched = {m["hash"] for m in result["matches"]}
         images = visualize.render_contamination(doc, matched)
@@ -118,6 +122,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="bios2sbom", description="BIOS2SBOM Toolkit: convert, generate, "
         "scan and visualize SBOMs (including from a BIOS image).")
+    p.add_argument("--version", action="version",
+                   version=f"{TOOL_NAME} {TOOL_VERSION}")
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_common(sp):

@@ -15,8 +15,8 @@
 
 \sloppy
 
-\title{BIOS2SBOM Toolkit: SBOM de Firmware, da BIOS à\\
-Auditoria de Vulnerabilidades}
+\title{BIOS2SBOM Toolkit: Geração, Conversão, Visualização e Auditoria de
+SBOMs de Firmware UEFI}
 
 \author{João Alfredo Holanda Bessa Neto\inst{1}}
 
@@ -35,9 +35,9 @@ Software Bills of Materials (SBOM) are published in several standards
 components are usually absent from them. This paper presents
 BIOS2SBOM Toolkit, a self-contained tool that receives either a BIOS/UEFI
 image or an existing SBOM and integrates, through a command-line interface and
-a local web interface, four operations: conversion among the SBOM formats
-established in the literature; SBOM generation from a BIOS; multi-scale visual
-rendering exportable as images; and matching against revocation and
+a local web interface, four operations: SBOM generation from a BIOS; conversion
+among the SBOM formats established in the literature; multi-scale visualization
+exportable as images; and matching against revocation and
 known-vulnerable-module lists such as the UEFI Forum \texttt{dbx}. The
 conversion, visualization and matching core depends only on the Python standard
 library.
@@ -50,8 +50,8 @@ de firmware costumam estar ausentes deles. Este artigo apresenta o
 BIOS2SBOM Toolkit, uma ferramenta autocontida que recebe como entrada tanto
 uma imagem de BIOS/UEFI quanto um SBOM existente e integra, por meio de uma
 interface de linha de comando e de uma interface web local, quatro operações:
-conversão entre os formatos de SBOM consolidados na literatura; geração de SBOM
-a partir de uma BIOS; visualização em múltiplas escalas exportável como
+geração de SBOM a partir de uma BIOS; conversão entre os formatos de SBOM
+consolidados na literatura; visualização em múltiplas escalas exportável como
 imagens; e casamento contra listas de revogação e de módulos vulneráveis, como
 o \texttt{dbx} do UEFI Forum. O núcleo de conversão, visualização e casamento
 depende apenas da biblioteca padrão do Python.
@@ -61,7 +61,8 @@ depende apenas da biblioteca padrão do Python.
 
 O firmware de plataforma (BIOS/UEFI) executa antes do sistema operacional e
 detém privilégios elevados sobre o hardware, o que o torna alvo relevante em
-ataques à cadeia de suprimentos e em campanhas de persistência. Análises de
+ataques à cadeia de suprimentos e em campanhas de persistência baseadas em
+bootkits \cite{zhou2024bootkits}. Análises de
 firmware em larga escala documentam a recorrência de vulnerabilidades em imagens
 embarcadas e a dificuldade de auditá-las de forma sistemática
 \cite{costin2014,davidson2013,shoshitaishvili2015}, e vulnerabilidades recentes
@@ -71,31 +72,33 @@ rastreabilidade equivalente à do software de aplicação. A exigência regulat�
 de inventários de software, formalizada em \cite{eo14028} e detalhada nos
 elementos mínimos definidos em \cite{ntia}, ampliou a adoção de SBOM; estudos
 empíricos, contudo, indicam que a adoção permanece incipiente e heterogênea
-\cite{zahan2023,xia2023sbom,stalnaker2024}, e a camada de firmware segue pouco
-coberta pelas cadeias de análise usuais.
+\cite{zahan2023,xia2023sbom,bi2024sbom,stalnaker2024}, e a camada de firmware
+segue pouco coberta pelas cadeias de análise usuais.
 
-Dois obstáculos práticos são recorrentes. O primeiro é a fragmentação de
+Três obstáculos práticos são recorrentes. O primeiro é a fragmentação de
 formatos: o inventário de software é padronizado de forma independente em
 CycloneDX \cite{cyclonedx}, SPDX \cite{spdx}, SWID \cite{swid} e sua codificação
 concisa CoSWID \cite{coswid}, e organizações distintas exigem formatos
 distintos, o que obriga conversões entre representações. O segundo é a distância
 entre a imagem de firmware e o SBOM: extrair um inventário a partir de uma BIOS
 requer parsers especializados de estruturas UEFI, e o resultado costuma ser uma
-árvore proprietária que não corresponde a nenhum dos padrões de consumo. Um
-terceiro aspecto, específico de segurança, é que bases de vulnerabilidade
+árvore proprietária que não corresponde a nenhum dos padrões de consumo. O
+terceiro, específico de segurança, é que bases de vulnerabilidade
 indexadas por CPE ou \textit{package URL} raramente reconhecem módulos de
-firmware; por outro lado, listas de revogação como o \texttt{dbx} publicado pelo
-UEFI Forum \cite{uefispec} já são, por construção, conjuntos de hashes que podem
-ser cruzados diretamente contra os artefatos de um SBOM de firmware.
+firmware; listas de revogação como o \texttt{dbx} publicado pelo
+UEFI Forum \cite{uefispec}, por outro lado, já são, por construção, conjuntos de
+hashes que podem ser cruzados diretamente contra os artefatos de um SBOM de
+firmware.
 
-O BIOS2SBOM Toolkit atende a esses três aspectos em uma única ferramenta
+O BIOS2SBOM Toolkit enfrenta esses três obstáculos em uma única ferramenta
 autocontida. A ferramenta aceita como entrada tanto uma imagem de BIOS quanto um
-SBOM já existente e disponibiliza, por CLI e por interface web local: conversão
-entre os formatos da literatura por meio de um modelo canônico intermediário;
-geração de SBOM a partir de uma BIOS; visualização em múltiplas escalas de
-granularidade, com exportação de imagens; e casamento contra listas de revogação
-e de módulos vulneráveis. As seções seguintes descrevem a arquitetura, as
-funcionalidades e a demonstração planejada para o Salão de Ferramentas.
+SBOM já existente e disponibiliza, por interface de linha de comando (CLI) e por
+interface web local: geração de SBOM a partir de uma BIOS; conversão entre os
+formatos da literatura por meio de um modelo canônico intermediário;
+visualização em múltiplas escalas de granularidade, com exportação de imagens; e
+casamento contra listas de revogação e de módulos vulneráveis. As seções
+seguintes descrevem a arquitetura e as funcionalidades da ferramenta, incluindo
+um exemplo completo de auditoria de uma imagem com módulos vulneráveis.
 
 \section{Fundamentação e trabalhos relacionados}
 
@@ -116,16 +119,17 @@ associada ao serviço LVFS e ao \texttt{fwupd} \cite{lvfs}, lê e escreve a
 codificação CoSWID/uSWID empregada por fabricantes. O ecossistema de Secure Boot
 \cite{securebootobjects} define, ainda, o hash Authenticode utilizado nas
 revogações de componentes de boot. O BIOS2SBOM Toolkit orquestra esses
-recursos: emprega o parser da CERT/SEI para o parse em alta fidelidade quando
+recursos: emprega o parser da CERT/SEI para o parsing em alta fidelidade quando
 disponível, utiliza a \texttt{uswid} para a codificação binária CoSWID/uSWID de
 forma opcional, e reaproveita o procedimento de hash Authenticode para o
 casamento com o \texttt{dbx}. Todos os componentes de terceiros são creditados
 no repositório da ferramenta.
 
-Estudos empíricos sobre SBOM analisam a completude e a adoção dos inventários
-\cite{zahan2023,xia2023sbom,stalnaker2024}, enquanto a literatura de análise de
-firmware propõe técnicas de descoberta de vulnerabilidades em binários
-embarcados \cite{costin2014,davidson2013,shoshitaishvili2015}. O presente
+Estudos empíricos sobre SBOM analisam a completude, a adoção e as questões de
+projeto dos inventários \cite{zahan2023,xia2023sbom,bi2024sbom,stalnaker2024},
+enquanto a literatura de análise de firmware propõe técnicas de descoberta de
+vulnerabilidades em binários embarcados
+\cite{costin2014,davidson2013,shoshitaishvili2015}. O presente
 trabalho é complementar a ambas as linhas: em vez de descobrir novas
 vulnerabilidades, concentra-se na geração, na conversão e na auditoria por hash
 do inventário de módulos de firmware, produzindo evidência sobre a presença de
@@ -238,22 +242,26 @@ cert-uefi-parser & árvore JSON nativa & apenas entrada \\
 
 \subsection{Geração de SBOM a partir de uma BIOS}
 
-A ferramenta gera SBOM diretamente de uma imagem de BIOS por dois motores. O
-motor de alta fidelidade invoca o parser da CERT/SEI \cite{certuefi}, que
-percorre volumes, sistemas de arquivos, arquivos FFS, seções e imagens PE, e
+A ferramenta gera SBOM diretamente de uma imagem de BIOS por meio de dois
+motores. O motor de alta fidelidade invoca o parser da CERT/SEI \cite{certuefi},
+que percorre volumes, sistemas de arquivos, arquivos FFS, seções e imagens PE, e
 cuja árvore nativa é lida para o modelo canônico. Na ausência desse parser, um
 motor embutido, que depende apenas da biblioteca padrão, varre a imagem em busca
 de imagens PE e produz um SBOM utilizável com hash SHA-256 por módulo e hash
-Authenticode opcional. Em uma imagem de servidor Lenovo de 16~MiB, o motor
-embutido identifica 70 imagens PE distintas; o parser de alta fidelidade expõe a
-estrutura completa, cuja distribuição de artefatos com hash é resumida na
-Tabela~\ref{tab:counts}, com valores reproduzíveis conforme o material de
-referência do repositório.
+Authenticode opcional. Quando o binário embarca o caminho do arquivo PDB de
+depuração, prática comum nas cadeias de compilação de módulos DXE e PEI, o motor
+embutido recupera dali o nome de build do módulo, de modo que o inventário e as
+visualizações exibem nomes como \texttt{NvramCfgDxe} em vez de rótulos
+posicionais. Em uma imagem pública de atualização de BIOS de servidor Lenovo de
+16~MiB, o motor embutido identifica 70 imagens PE distintas; o parser de alta
+fidelidade expõe a estrutura completa, cuja distribuição de artefatos com hash é
+resumida na Tabela~\ref{tab:counts}, com o procedimento de reprodução
+documentado no repositório.
 
 \begin{table}[ht]
 \centering
 \caption{Artefatos com hash em um SBOM de firmware de servidor, obtidos pelo
-parse de alta fidelidade (imagem de teste de 16~MiB).}
+parsing de alta fidelidade (imagem de teste de 16~MiB).}
 \label{tab:counts}
 \begin{tabular}{@{}lr@{}}
 \toprule
@@ -291,12 +299,13 @@ de firmware computada pela ferramenta.
 \caption{Visão geral (recorte compacto) de um SBOM de firmware produzida pelo
 BIOS2SBOM Toolkit. A imagem raiz aponta para os módulos identificados; listas
 extensas são condensadas em marcadores agregadores. A ferramenta gera, além
-desta visão, imagens detalhadas por escala e um histograma por tipo, exibidos na
-interface da Figura~\ref{fig:ui}.}
+desta visão, imagens detalhadas por escala e um histograma por tipo, todos
+exportáveis em SVG e exibíveis na aba Visualizar da interface web.}
 \label{fig:viz}
 \end{figure}
 
 \subsection{Auditoria contra listas de revogação e de módulos vulneráveis}
+\label{sec:audit}
 
 O casamento cruza os hashes SHA-256 dos componentes do SBOM contra listas
 fornecidas externamente, nos formatos texto, JSON e UEFI
@@ -306,9 +315,12 @@ removido automaticamente. Por ambos os lados serem indexados por SHA-256, a
 operação é uma interseção de conjuntos, sem necessidade de rede ou de
 enriquecimento por CPE. O relatório identifica, para cada correspondência, o
 componente afetado e a entrada da lista, com metadados como identificador de CVE,
-severidade e \textit{signature owner}. Para módulos PE, a ferramenta computa,
-opcionalmente, o hash Authenticode \cite{securebootobjects}, que é a quantidade
-sobre a qual as revogações do \texttt{dbx} da Microsoft são definidas.
+severidade e \textit{signature owner}, além de um resumo agregado por
+severidade. Para módulos PE, a ferramenta computa, opcionalmente, o hash
+Authenticode \cite{securebootobjects}, que é o valor sobre o qual as
+revogações do \texttt{dbx} da Microsoft são definidas; nesse caso o relatório
+indica, em cada correspondência, se o casamento se deu pelo hash bruto ou pelo
+Authenticode.
 
 Além do relatório textual, a auditoria produz um \textit{mapa de contaminação}:
 a árvore do SBOM é podada para os caminhos que alcançam cada módulo casado, e os
@@ -316,40 +328,95 @@ nós são coloridos para distinguir o módulo afetado (fonte da contaminação) 
 contêineres que o abrigam ao longo do caminho até a raiz do firmware. Essa
 representação torna explícito o alcance da revogação ou da vulnerabilidade na
 estrutura da imagem, indicando quais volumes e sistemas de arquivos contêm o
-módulo comprometido. O mapa é exportado em SVG e em Graphviz DOT. O exemplo a
-seguir gera o SBOM de uma BIOS, cruza-o com uma lista de módulos vulneráveis e
-grava o mapa de contaminação.
+módulo comprometido. O mapa é exportado em SVG e em Graphviz DOT.
+
+\subsubsection*{Exemplo: auditoria de uma imagem com módulos vulneráveis}
+
+Para que o cenário de auditoria possa ser repetido sem firmware proprietário, o
+repositório da ferramenta inclui uma imagem de BIOS sintética de 64~KiB com seis
+módulos PE (\texttt{samples/demo-firmware.bin}) e a lista de módulos
+reconhecidamente vulneráveis (\textit{known-bad})
+\texttt{samples/demo-bootkits.txt}, que marca três desses módulos com metadados
+de vulnerabilidades UEFI reais e publicamente documentadas, hoje associadas a
+bootkits: CVE-2022-21894, a falha \textit{Baton Drop} explorada pelo bootkit
+BlackLotus para contornar o Secure Boot \cite{blacklotus}; CVE-2022-3430, que
+permite desativar o Secure Boot por meio de uma variável NVRAM em notebooks
+Lenovo; e CVE-2023-40238, da família LogoFAIL de falhas em parsers de imagem de
+logotipo \cite{logofail}. Os hashes da lista pertencem aos módulos sintéticos,
+inofensivos por construção; apenas os metadados citam os incidentes reais, cuja
+evolução recente é revisada em \cite{zhou2024bootkits}.
+
+A imagem sintética é construída pelo script
+\texttt{samples/make\_demo\_firmware.py}, que usa apenas a biblioteca padrão e
+é determinístico: qualquer reconstrução produz bytes e hashes idênticos aos
+publicados na documentação. O script grava um cabeçalho de volume com a
+assinatura \texttt{\_FVH}, que aciona a detecção automática de firmware, e
+posiciona seis módulos PE32+ mínimos alinhados em fronteiras de 4~KiB. Cada módulo
+carrega, em sua seção \texttt{.text}, um caminho PDB de depuração (por exemplo
+\texttt{c:\textbackslash demo\textbackslash Build\textbackslash
+NvramCfgDxe\textbackslash DEBUG\textbackslash NvramCfgDxe.pdb}), do qual o
+scanner recupera o nome do módulo, e um preenchimento derivado de uma cadeia de
+SHA-256 sobre o próprio nome. Ao final, o script executa o scanner embutido
+sobre a imagem recém-construída e emite as listas \textit{known-bad} com os
+hashes exatos reportados, o que garante a consistência entre a amostra, as
+listas e a documentação. O exemplo a seguir gera o SBOM da imagem, cruza-o com
+a lista e grava o mapa de contaminação.
 
 \begin{lstlisting}
-python -m bios2sbom generate -i firmware.bin --engine builtin -t cyclonedx-json -o fw.cdx.json
-python -m bios2sbom scan -i fw.cdx.json -l modulos-vulneraveis.txt --viz-out contaminacao/
+python -m bios2sbom generate -i samples/demo-firmware.bin --engine builtin -t cyclonedx-json -o fw.cdx.json
+python -m bios2sbom scan -i fw.cdx.json -l samples/demo-bootkits.txt --viz-out contaminacao/
 \end{lstlisting}
 
-A Figura~\ref{fig:contam} mostra o mapa produzido para dois módulos assinalados
-como vulneráveis em um SBOM de firmware. Os módulos afetados aparecem em vermelho
-e o caminho de contêineres contaminados, do arquivo ao \textit{firmware volume},
-em laranja.
+A auditoria encontra as três correspondências, resume as severidades
+(\texttt{critical: 1, high: 2}) e devolve o código de saída 1, o que permite
+usar o comando diretamente em pipelines de integração contínua. O trecho
+abaixo, extraído do relatório JSON, mostra a primeira correspondência.
+
+\begin{lstlisting}
+"matches": [ {
+    "hash": "1e734f3f6ac47375ab56b4a2246925...", "hash_kind": "raw",
+    "name": "BootMgrShim", "uefi_class": "PEExecutable",
+    "revocation": { "cve": "CVE-2022-21894", "severity": "critical",
+      "description": "BootMgrShim Secure-Boot-bypass Baton-Drop
+                      explorado pelo bootkit BlackLotus" } }, ... ],
+"matches_by_severity": { "critical": 1, "high": 2 }
+\end{lstlisting}
+
+A Figura~\ref{fig:contam} mostra o mapa de contaminação desse cenário, tal como
+gravado pela ferramenta: os módulos \texttt{BootMgrShim}, \texttt{NvramCfgDxe} e
+\texttt{LogoRenderDxe} aparecem em vermelho, com os nomes recuperados do caminho
+PDB embarcado e o prefixo do hash casado, e a raiz da imagem, que os contém,
+aparece em laranja como caminho de contaminação. Em SBOMs produzidos pelo
+parsing de alta fidelidade, o caminho em laranja atravessa também os volumes e
+sistemas de arquivos intermediários, evidenciando o alcance estrutural de cada
+módulo comprometido.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.98\textwidth]{figuras/contamination.pdf}
-\caption{Mapa de contaminação gerado pela auditoria. Dois módulos
-(\texttt{FirmwareFileSystemFile}) casados contra uma lista de módulos
-vulneráveis são marcados em vermelho; os contêineres que os abrigam, até a raiz
-do firmware, são marcados em laranja, evidenciando o alcance da contaminação na
-estrutura da imagem.}
+\includegraphics[width=0.8\textwidth]{figuras/contamination.pdf}
+\caption{Mapa de contaminação gerado pela auditoria da imagem sintética de
+demonstração contra a lista \textit{known-bad} inspirada em bootkits reais. Os
+três módulos casados aparecem em vermelho e a raiz do firmware, contaminada por
+contê-los, em laranja. No relatório, cada correspondência carrega o CVE, a
+severidade e a descrição da vulnerabilidade associada.}
 \label{fig:contam}
 \end{figure}
 
 \subsection{Interfaces}
 
-As funcionalidades são acessíveis por duas interfaces sobre o mesmo núcleo. A
-CLI \texttt{bios2sbom} oferece os subcomandos \texttt{convert}, \texttt{generate},
-\texttt{scan}, \texttt{visualize} e \texttt{serve}. A interface web, iniciada por
-\texttt{bios2sbom serve}, escuta em \texttt{127.0.0.1} e permite carregar uma
-BIOS ou um SBOM, escolher a operação, baixar o resultado convertido, visualizar
-as imagens e enviar listas de revogação. O exemplo a seguir gera um SBOM
-CycloneDX a partir de uma BIOS e o converte para SPDX.
+As funcionalidades são acessíveis por duas interfaces construídas sobre o mesmo
+núcleo, de modo que a linha de comando e o navegador produzem exatamente os
+mesmos resultados. A CLI \texttt{bios2sbom} oferece seis subcomandos:
+\texttt{generate} converte uma BIOS em SBOM; \texttt{convert} traduz um SBOM
+(ou uma BIOS, detectada automaticamente) para outro formato; \texttt{scan}
+executa a auditoria e, com \texttt{--viz-out}, grava o mapa de contaminação;
+\texttt{visualize} emite o conjunto de imagens em múltiplas escalas;
+\texttt{serve} inicia a interface web; e \texttt{formats} lista os formatos
+suportados. O código de saída do \texttt{scan} distingue os desfechos (0 sem
+correspondência, 1 com correspondência, 2 em erro), o que permite acoplar a
+auditoria a rotinas automatizadas. O exemplo a seguir gera um SBOM CycloneDX a
+partir de uma BIOS, converte-o para SPDX e o audita contra o \texttt{dbx}
+oficial.
 
 \begin{lstlisting}
 python -m bios2sbom generate -i firmware.bin --engine builtin -t cyclonedx-json -o fw.cdx.json
@@ -357,74 +424,52 @@ python -m bios2sbom convert  -i fw.cdx.json  -t spdx-json -o fw.spdx.json
 python -m bios2sbom scan      -i fw.cdx.json  -l DBXUpdate-amd64.bin
 \end{lstlisting}
 
-A Figura~\ref{fig:ui} apresenta a interface web durante a operação de
-visualização de um SBOM de firmware. O painel esquerdo reúne o envio do arquivo,
-a seleção da operação e os parâmetros; o painel direito exibe as estatísticas do
-inventário e as imagens em múltiplas escalas, incluindo a visão geral, a imagem
-por escala e o histograma por tipo. O rodapé do painel de entrada indica quais
-recursos opcionais estão disponíveis no ambiente de execução.
+A interface web, iniciada por \texttt{bios2sbom serve}, escuta apenas em
+\texttt{127.0.0.1} e não envia dados à Internet. A página única organiza as
+operações em três abas (Converter, Visualizar e Revogação); o painel esquerdo
+reúne o envio do arquivo, a seleção de formato e os parâmetros, e informa, no
+rodapé, quais recursos opcionais estão presentes no ambiente de execução
+(parser de alta fidelidade, CoSWID/uSWID e Authenticode). O painel direito
+apresenta as estatísticas do inventário, as imagens geradas (com download em
+SVG) e, na auditoria, a tabela de correspondências. A Figura~\ref{fig:ui}
+apresenta a interface ao final da auditoria descrita na
+Seção~\ref{sec:audit}: o mapa de contaminação aparece embutido no resultado e
+cada linha da tabela identifica o módulo afetado, o hash casado com o tipo de
+casamento e o CVE com a severidade.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.93\textwidth]{figuras/ui-web.png}
-\caption{Interface web do BIOS2SBOM Toolkit na operação de visualização. À
-esquerda, o formulário de entrada e o indicador de recursos disponíveis; à
-direita, as estatísticas do SBOM e as imagens em múltiplas escalas geradas pela
-ferramenta.}
+\includegraphics[width=0.95\textwidth]{figuras/ui-web.png}
+\caption{Interface web do BIOS2SBOM Toolkit ao final da auditoria da imagem
+sintética contra a lista \textit{known-bad} inspirada em bootkits. À esquerda,
+a aba Revogação com os arquivos enviados e o indicador de recursos opcionais; à
+direita, as estatísticas do inventário, o mapa de contaminação embutido e a
+tabela de correspondências com o módulo afetado, o hash casado e o CVE com a
+severidade.}
 \label{fig:ui}
 \end{figure}
 
-\section{Demonstração planejada para o Salão de Ferramentas}
-
-A demonstração é organizada em quatro etapas, executadas localmente e sem acesso
-à rede, com duração aproximada de dez minutos, e reproduz as reivindicações do
-artigo em firmware real.
-
-\begin{enumerate}
-\item \textbf{Geração a partir de uma BIOS.} Uma imagem de BIOS de exemplo é
-submetida à ferramenta, que produz um SBOM CycloneDX. Observa-se a contagem de
-módulos identificados e o hash da imagem completa.
-
-\item \textbf{Conversão entre formatos.} O SBOM gerado é convertido para SPDX,
-SWID e, quando a biblioteca opcional estiver presente, CoSWID/uSWID, evidenciando
-a preservação dos hashes e dos identificadores entre formatos.
-
-\item \textbf{Visualização em múltiplas escalas.} A ferramenta gera o conjunto
-de imagens do SBOM, exibidas na interface web, incluindo a visão geral, as
-imagens por escala e o histograma por tipo.
-
-\item \textbf{Auditoria e mapa de contaminação.} O SBOM é cruzado contra uma
-lista de revogação ou de módulos vulneráveis (uma lista sintética de autoteste
-e, se disponível, o \texttt{dbx} oficial). Além do relatório de correspondências,
-a ferramenta gera o mapa de contaminação (Figura~\ref{fig:contam}), que destaca
-os módulos afetados e os contêineres contaminados até a raiz do firmware.
-\end{enumerate}
-
-\subsection{Equipamentos necessários}
-
-A demonstração requer um notebook com 4~GB de RAM, cerca de 200~MB de espaço em
-disco e Python 3.10 ou superior. Nenhum outro software é obrigatório para o
-núcleo, pois a conversão, a visualização e a auditoria dependem apenas da
-biblioteca padrão. Um navegador web local é utilizado para a interface gráfica.
-Acesso à Internet não é necessário durante a demonstração; ele é útil apenas para
-a instalação prévia dos recursos opcionais (parser de alta fidelidade,
-\texttt{pefile} e \texttt{uswid}). Recomenda-se, para o expositor, um monitor ou
-projetor adicional para exibir simultaneamente o terminal e a interface web. Todo
-o material necessário (ferramenta, amostras de firmware e listas de revogação de
-exemplo) é fornecido no repositório.
+Os requisitos de execução são modestos: qualquer máquina com Python 3.10 ou
+superior, cerca de 200~MB de espaço em disco e 4~GB de RAM é suficiente, e um
+navegador web local atende à interface gráfica. Nenhum acesso à rede é
+necessário durante o uso, pois a conversão, a visualização e a auditoria
+dependem apenas da biblioteca padrão; a Internet é útil somente para a
+instalação prévia dos recursos opcionais (parser de alta fidelidade,
+\texttt{pefile} e \texttt{uswid}). Todo o material citado neste artigo
+(ferramenta, amostras de firmware e listas de exemplo) acompanha o repositório
+do projeto.
 
 \section{Considerações finais}
 
 O BIOS2SBOM Toolkit integra, em uma ferramenta autocontida, a geração de SBOM
 a partir de firmware, a conversão entre os formatos consolidados na literatura,
-a visualização em múltiplas escalas e a auditoria contra listas de revogação. O
-projeto de um modelo canônico único mantém o núcleo livre de dependências e
-facilita a extensão para novos formatos. Direções futuras incluem o
+a visualização em múltiplas escalas e a auditoria contra listas de revogação e
+de módulos vulneráveis. O projeto de um modelo canônico único mantém o núcleo
+livre de dependências e facilita a extensão para novos formatos. Direções futuras incluem o
 enriquecimento de identificadores CPE e \textit{package URL} para módulos de
 firmware, o que ampliaria a correlação com bases de vulnerabilidade indexadas por
 essas chaves, e a cobertura de imagens PE aninhadas em seções comprimidas por
-meio do parse de alta fidelidade. O código, a documentação de reprodução e as
-amostras estão disponíveis no repositório do projeto.
+meio do parsing de alta fidelidade.
 
 \bibliographystyle{sbc}
 \bibliography{refs}

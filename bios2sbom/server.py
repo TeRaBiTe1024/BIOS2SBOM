@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import json
 import sys
+import tempfile
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -88,22 +89,28 @@ def _load_any(data: bytes, hint: str, name: str, engine: str = "auto") -> Docume
     return C.load(data, hint=hint or None, name=name)
 
 
-_SCRATCH = Path(__file__).parent / ".uploads"
+def _scratch(name: str, data: bytes, prefix: str = "upload_") -> str:
+    """Persist an upload to a unique file in the system temp directory.
 
-
-def _scratch(name: str, data: bytes) -> str:
-    _SCRATCH.mkdir(exist_ok=True)
+    Uploads never touch the package directory, so the server also works when
+    the package is installed in a read-only location, and concurrent requests
+    cannot clash on the same file name. The original extension is kept because
+    the revocation list loader dispatches on it.
+    """
     safe = "".join(c for c in name if c.isalnum() or c in "-_.") or "upload"
-    p = _SCRATCH / f"{safe}.bin"
-    p.write_bytes(data)
-    return str(p)
+    suffix = Path(safe).suffix or ".bin"
+    stem = Path(safe).stem or "upload"
+    fd, path = tempfile.mkstemp(prefix=f"bios2sbom_{prefix}{stem}_", suffix=suffix)
+    with open(fd, "wb") as fh:
+        fh.write(data)
+    return path
 
 
 # --------------------------------------------------------------------------- #
 # HTTP handler
 # --------------------------------------------------------------------------- #
 class Handler(BaseHTTPRequestHandler):
-    server_version = "BIOS2SBOM-Toolkit/1.0"
+    server_version = "BIOS2SBOM-Toolkit/1.1"
 
     def log_message(self, fmt: str, *args: Any) -> None:  # quieter logs
         sys.stderr.write("[web] " + (fmt % args) + "\n")
@@ -213,10 +220,9 @@ class Handler(BaseHTTPRequestHandler):
         lists = []
         for f in fields.get("lists", []):
             if f.get("content") is not None and f.get("filename"):
-                p = _SCRATCH / ("list_" + Path(f["filename"]).name)
-                _SCRATCH.mkdir(exist_ok=True)
-                p.write_bytes(f["content"])
-                lists.append(p)
+                fname_list = Path(f["filename"]).name
+                lists.append(Path(_scratch(fname_list, f["content"],
+                                           prefix="list_")))
         if not lists:
             raise ValueError("no revocation/known-bad list uploaded")
         result = revocation.scan(doc, lists)

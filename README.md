@@ -25,6 +25,7 @@ licença. A organização do repositório da ferramenta é a seguinte:
 ```
 BIOS2SBOM-Toolkit/
 ├── README.md                 este documento
+├── CHANGELOG.md              registro de mudanças por versão
 ├── LICENSE                   licença (MIT) do código original
 ├── THIRD_PARTY.md            componentes de terceiros e especificações citadas
 ├── pyproject.toml            metadados do pacote e pontos de entrada
@@ -44,10 +45,20 @@ BIOS2SBOM-Toolkit/
 │   ├── server.py             servidor da interface web (http.server)
 │   ├── cli.py                interface de linha de comando
 │   └── web/index.html        página única da interface web
-├── samples/                  SBOMs e listas de revogação de exemplo
+├── samples/                  amostras: SBOMs, firmware sintético e listas
+│   ├── demo.cdx.json         SBOM CycloneDX de exemplo
+│   ├── demo-native.json      árvore nativa (cert-uefi-parser) de exemplo
+│   ├── demo-revocation.*     listas sintéticas de autoteste (txt/json/esl)
+│   ├── demo-firmware.bin     imagem de BIOS sintética (determinística, 64 KiB)
+│   ├── demo-bootkits.txt     lista known-bad inspirada em bootkits reais
+│   ├── demo-bootkits.json    a mesma lista, com URLs de advisories
+│   └── make_demo_firmware.py gerador determinístico dos três arquivos acima
 ├── tests/                    testes funcionais (executáveis sem pytest)
 └── artigo/                   fontes LaTeX do artigo (modelo SBC)
 ```
+
+O histórico de melhorias da ferramenta, versão a versão, está em
+`CHANGELOG.md`.
 
 # Selos Considerados
 
@@ -117,8 +128,10 @@ seguintes considerações são relevantes para os revisores:
 - **Os arquivos de entrada são tratados como dados, não como código.** O parse
   usa apenas leitura de bytes e análise estrutural; nenhum conteúdo do firmware
   ou do SBOM é executado.
-- **A interface web grava uploads temporários** no diretório
-  `bios2sbom/.uploads/` apenas durante o processamento e os remove em seguida.
+- **A interface web grava uploads temporários** em arquivos de nome único no
+  diretório temporário do sistema (via `tempfile.mkstemp`) apenas durante o
+  processamento e os remove em seguida; nada é gravado dentro do pacote, o que
+  também permite executá-la com o pacote instalado em local somente leitura.
   Recomenda-se executar a interface web em conta de usuário sem privilégios.
 - **Imagens de BIOS podem conter dados proprietários do fabricante.** Os
   revisores devem usar as amostras fornecidas ou firmware de sua propriedade, e
@@ -133,7 +146,7 @@ Pré-requisito: Python 3.10 ou superior no `PATH`.
 
 ```bash
 # a partir da raiz do repositório
-cd BIOS2SBOM Toolkit
+cd BIOS2SBOM-Toolkit
 
 # opção A: uso direto, sem instalar (núcleo, sem dependências)
 python -m bios2sbom formats
@@ -153,7 +166,7 @@ O teste mínimo converte um SBOM CycloneDX de exemplo para SPDX e, em seguida,
 executa a suíte de testes funcionais. Nenhuma dependência externa é necessária.
 
 ```bash
-cd BIOS2SBOM Toolkit
+cd BIOS2SBOM-Toolkit
 
 # 1) conversão CycloneDX -> SPDX (saída no terminal)
 python -m bios2sbom convert -i samples/demo.cdx.json -t spdx-json | head -20
@@ -163,18 +176,26 @@ python tests/test_roundtrip.py
 ```
 
 Resultado esperado: a conversão imprime um documento SPDX 2.3 válido; a suíte
-imprime `21 passed, 0 failed`. O tempo total é inferior a cinco segundos.
+imprime `35 passed, 0 failed`. O tempo total é inferior a cinco segundos.
 
 # Experimentos
 
 Cada reivindicação do artigo possui um procedimento de reprodução. Todos os
-comandos são executados a partir do diretório `BIOS2SBOM-Toolkit/`. Os
+comandos são executados a partir do diretório `BIOS2SBOM-Toolkit/` e usam
+apenas arquivos contidos nesta pasta, de modo que ela é autossuficiente. Os
 tempos são de ordem de segundos e o uso de memória é inferior a 300 MB, exceto
-onde indicado. O firmware de teste
-`lnvgy_fw_uefi_pse144o-2.52_anyos_32-64.bin` (16 MiB) está na raiz do
-repositório principal e é referenciado como `../lnvgy_...bin`.
+onde indicado.
 
-## Reivindicações #1 — Conversão entre os formatos SBOM da literatura preservando identidade dos componentes
+O firmware de teste padrão é a amostra sintética `samples/demo-firmware.bin`
+(64 KiB, seis módulos PE), gerada de forma determinística por
+`python samples/make_demo_firmware.py`; seu SHA-256 é
+`9ea57166ba1aebc7ae91c25151ba65a5e9c17de7295700e1c0e79fa5c5f4060c`. Quem quiser
+repetir os experimentos em firmware real pode usar qualquer imagem de BIOS de
+sua posse (a verificação de referência do artigo usou a atualização pública
+Lenovo `lnvgy_fw_uefi_pse144o-2.52_anyos_32-64.bin`, de 16 MiB); esse passo é
+opcional e não é necessário para reproduzir as reivindicações.
+
+## Reivindicação #1: Conversão entre os formatos SBOM da literatura preservando identidade dos componentes
 
 A ferramenta converte entre CycloneDX (JSON/XML), SPDX (JSON/tag-value) e SWID
 (XML) por meio de um modelo canônico único, preservando hashes SHA-256, CPE e
@@ -195,7 +216,7 @@ Resultado esperado: cinco arquivos gerados; a suíte reporta as verificações
 `round-trip via <fmt>: both hashes preserved`, `spdx-json: purl preserved` e
 `swid: cpe preserved` como `ok`. Tempo: poucos segundos. Recursos: < 100 MB.
 
-## Reivindicações #2 — Geração de SBOM a partir de uma imagem de BIOS/UEFI
+## Reivindicação #2: Geração de SBOM a partir de uma imagem de BIOS/UEFI
 
 A ferramenta gera um SBOM diretamente de uma BIOS. Sem o `cert-uefi-parser`
 instalado, o motor embutido (dependência zero) enumera as imagens PE e produz
@@ -203,21 +224,25 @@ um SBOM utilizável; com o `cert-uefi-parser`, o parse cobre volumes,
 filesystems, arquivos FFS, seções e módulos PE.
 
 ```bash
-# motor embutido (sem dependências): SBOM CycloneDX a partir da BIOS
-python -m bios2sbom generate -i ../lnvgy_fw_uefi_pse144o-2.52_anyos_32-64.bin \
+# motor embutido (sem dependências): SBOM CycloneDX a partir da BIOS sintética
+python -m bios2sbom generate -i samples/demo-firmware.bin \
     --engine builtin -t cyclonedx-json -o fw.cdx.json
 
 # quantos componentes foram identificados
 python -c "import json;d=json.load(open('fw.cdx.json'));print(len(d['components']),'componentes')"
 ```
 
-Resultado esperado: mensagem `built-in scan: 70 PE images` no stderr e
-`70 componentes` no stdout, com o hash SHA-256 da imagem completa igual a
-`33eabe9a0b67f96a58d107fd97455b35dc17bc75e9516a1c538551de48f14996`. Com o extra
-`.[firmware]` instalado, use `--engine cert` para o parse completo. Tempo:
+Resultado esperado: mensagem `built-in scan: 6 PE images` no stderr e
+`6 componentes` no stdout. Os módulos aparecem com seus nomes de build
+(`CoreDxe`, `BootMgrShim`, `NvramCfgDxe`, `LogoRenderDxe`, `UsbCoreDxe`,
+`NetworkStackDxe`), recuperados do caminho PDB embarcado em cada PE. Com o
+extra `.[firmware]` instalado, use `--engine cert` para o parse completo em
+firmware real. Como referência de escala: na imagem Lenovo de 16 MiB citada no
+artigo, o motor embutido identifica 70 imagens PE (hash da imagem completa
+`33eabe9a0b67f96a58d107fd97455b35dc17bc75e9516a1c538551de48f14996`). Tempo:
 poucos segundos. Recursos: < 300 MB.
 
-## Reivindicações #3 — Visualização em múltiplas escalas exportável como imagens
+## Reivindicação #3: Visualização em múltiplas escalas exportável como imagens
 
 A ferramenta produz um conjunto de imagens SVG que escala com o SBOM: uma visão
 geral, uma imagem detalhada por componente de topo (por exemplo, por volume de
@@ -226,7 +251,7 @@ Graphviz.
 
 ```bash
 # gera as imagens a partir da própria BIOS (detecção automática de firmware)
-python -m bios2sbom visualize -i ../lnvgy_fw_uefi_pse144o-2.52_anyos_32-64.bin \
+python -m bios2sbom visualize -i samples/demo-firmware.bin \
     -f firmware --engine builtin -o viz
 ls viz
 ```
@@ -236,7 +261,7 @@ Resultado esperado: o diretório `viz/` contém `overview.svg`, várias
 navegador). As mesmas imagens aparecem na aba **Visualizar** da interface web.
 Tempo: poucos segundos.
 
-## Reivindicações #4 — Auditoria contra listas de revogação e de módulos vulneráveis
+## Reivindicação #4: Auditoria contra listas de revogação e de módulos vulneráveis
 
 A ferramenta cruza os hashes SHA-256 do SBOM contra listas de revogação/known-bad
 nos formatos texto, JSON e UEFI `EFI_SIGNATURE_LIST` (`.esl`/`.bin`), incluindo
@@ -252,9 +277,39 @@ python -m bios2sbom scan -i samples/demo-native.json -l samples/demo-revocation.
 ```
 
 Resultado esperado: o primeiro comando termina com código de saída 1 e reporta
-`2 match(es)`; o segundo reporta `1 match(es)` e preserva o `signature_owner`. O
-código de saída 0 indica ausência de correspondência; 1 indica pelo menos uma
-correspondência. Tempo: instantâneo.
+`2 match(es)`; o segundo reporta `1 match(es)` e preserva o `signature_owner`
+como GUID canônico. O código de saída 0 indica ausência de correspondência; 1
+indica pelo menos uma correspondência. Tempo: instantâneo.
+
+### Cenário completo: BIOS com módulos vulneráveis e mapa de contaminação
+
+O cenário abaixo reproduz, de ponta a ponta, a auditoria ilustrada no artigo:
+a BIOS sintética contém três módulos marcados na lista known-bad
+`samples/demo-bootkits.txt`, cujos metadados (CVE, severidade e descrição)
+vêm de vulnerabilidades UEFI reais e publicamente documentadas, exploradas por
+bootkits: CVE-2022-21894 (Baton Drop, explorada pelo BlackLotus),
+CVE-2022-3430 (desativação de Secure Boot via variável NVRAM em firmware
+Lenovo) e CVE-2023-40238 (família LogoFAIL). Os hashes listados são de módulos
+sintéticos e inofensivos; nenhum código malicioso ou vulnerável acompanha a
+ferramenta.
+
+```bash
+# 1) gera o SBOM da BIOS sintética
+python -m bios2sbom generate -i samples/demo-firmware.bin \
+    --engine builtin -t cyclonedx-json -o fw.cdx.json
+
+# 2) cruza o SBOM com a lista known-bad e grava o mapa de contaminação
+python -m bios2sbom scan -i fw.cdx.json -l samples/demo-bootkits.txt \
+    --viz-out contaminacao/
+```
+
+Resultado esperado: `3 match(es)` com o resumo `by severity: critical: 1,
+high: 2` no stderr; o relatório JSON no stdout identifica `BootMgrShim`,
+`NvramCfgDxe` e `LogoRenderDxe`, cada um com `hash_kind`, CVE, severidade e
+descrição; e o diretório `contaminacao/` recebe `contamination.svg` (módulos
+afetados em vermelho, contêineres no caminho até a raiz em laranja) e
+`contamination.dot`. A variante `samples/demo-bootkits.json` produz as mesmas
+três correspondências e acrescenta a URL do advisory de cada vulnerabilidade.
 
 ## Interface web (todas as reivindicações)
 
@@ -264,9 +319,12 @@ python -m bios2sbom serve
 ```
 
 A interface permite carregar uma BIOS ou um SBOM, escolher a operação
-(Converter, Visualizar, Auditar), baixar o resultado convertido, visualizar as
-imagens em múltiplas escalas e enviar listas de revogação. O rodapé indica
-quais recursos opcionais estão disponíveis no ambiente.
+(Converter, Visualizar, Revogação), baixar o resultado convertido, visualizar
+as imagens em múltiplas escalas e enviar listas de revogação. Na aba Revogação,
+o resultado traz o mapa de contaminação embutido e a tabela de correspondências
+com o módulo afetado, o hash casado (e o tipo de casamento) e o CVE com a
+severidade. O rodapé indica quais recursos opcionais estão disponíveis no
+ambiente.
 
 # LICENSE
 

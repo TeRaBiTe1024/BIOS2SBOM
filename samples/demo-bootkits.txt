@@ -1,0 +1,8 @@
+# BIOS2SBOM Toolkit demo known-bad list (bootkit-inspired scenario).
+# The hashes are of SYNTHETIC modules from demo-firmware.bin; only the
+# CVE ids, severities and descriptions refer to real, publicly
+# documented UEFI vulnerabilities. Regenerate both files with:
+#   python samples/make_demo_firmware.py
+1e734f3f6ac47375ab56b4a22469251ddcbb6aa246882e2b1fded67eaf558a75  CVE-2022-21894  critical  BootMgrShim Secure-Boot-bypass Baton-Drop explorado pelo bootkit BlackLotus
+38d2b3846ce581503232b87c5042b12000c86c44c118a77baffaef81501d6d5c  CVE-2022-3430  high  NvramCfgDxe variavel-NVRAM-permite-desativar-Secure-Boot (Lenovo)
+b864f8a0a95afc0f321407af4d170cea89450818087855f4f16fee12e1fbf28c  CVE-2023-40238  high  LogoRenderDxe parser-de-imagem-de-logotipo vulneravel (LogoFAIL)

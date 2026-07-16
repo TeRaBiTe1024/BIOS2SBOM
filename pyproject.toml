@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bios2sbom-toolkit"
-version = "1.0.0"
+version = "1.1.0"
 description = "Generate, convert, scan and visualize SBOMs, including from a BIOS/UEFI image."
 requires-python = ">=3.10"
 readme = "README.md"
@@ -34,7 +34,7 @@ authenticode = ["pefile"]
 bios2sbom = "bios2sbom.cli:main"
 
 [project.urls]
-Repository = "https://github.com/CERTCC/cert-uefi-parser"
+Repository = "https://github.com/cmu-sei/cert-uefi-parser"
 
 [tool.setuptools]
 packages = ["bios2sbom", "bios2sbom.formats"]

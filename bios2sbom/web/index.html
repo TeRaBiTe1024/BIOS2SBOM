@@ -67,7 +67,7 @@
 <body>
 <header>
   <h1>BIOS2SBOM Toolkit</h1>
-  <p>Gera, converte, visualiza e audita SBOMs — inclusive a partir de uma imagem de BIOS/UEFI.</p>
+  <p>Gera, converte, visualiza e audita SBOMs, inclusive a partir de uma imagem de BIOS/UEFI.</p>
 </header>
 <div class="wrap">
   <div class="grid">
@@ -190,7 +190,7 @@ $("run").onclick = async () => {
       const url = URL.createObjectURL(blob);
       $("output").innerHTML =
         `<div class="dl"><a href="${url}" download="${d.filename}">⬇ baixar ${d.filename}</a></div>`+
-        `<pre>${escapeHtml(d.base64 ? "(binário CoSWID/uSWID — use o link de download)" : d.content).slice(0,200000)}</pre>`;
+        `<pre>${escapeHtml(d.base64 ? "(binário CoSWID/uSWID: use o link de download)" : d.content).slice(0,200000)}</pre>`;
       $("status").innerHTML = `Origem detectada: <code class="mono">${d.source_format||"?"}</code> → destino <code class="mono">${d.format}</code>`;
     } else if(op === "visualize"){
       fd.append("max_depth", $("max_depth").value);
@@ -200,11 +200,7 @@ $("run").onclick = async () => {
       if(!d.ok) throw new Error(d.error||"falha");
       $("stats").innerHTML = statsPills(d.stats);
       $("status").innerHTML = `${d.images.length} imagem(ns) em múltiplas escalas · origem <code class="mono">${d.source_format||"?"}</code>`;
-      $("output").innerHTML = d.images.map(im => {
-        const b64 = btoa(unescape(encodeURIComponent(im.svg)));
-        return `<div class="imgcard"><div class="bar"><h3>${escapeHtml(im.title)}</h3>`+
-          `<a href="data:image/svg+xml;base64,${b64}" download="${im.slug}.svg">⬇ SVG</a></div>${im.svg}</div>`;
-      }).join("");
+      $("output").innerHTML = d.images.map(im => imgCard(im)).join("");
     } else {
       for(const lf of $("lists").files) fd.append("lists", lf);
       const r = await fetch("/api/scan", {method:"POST", body:fd});
@@ -215,15 +211,11 @@ $("run").onclick = async () => {
       $("status").innerHTML = `${d.revocation_entries_loaded} entrada(s) carregada(s) · `+
         (n ? `<span class="match">${n} CORRESPONDÊNCIA(S)</span>` : `<span class="nomatch">nenhuma correspondência</span>`);
       if(n){
-        const imgs = (d.images||[]).map(im => {
-          const b64 = btoa(unescape(encodeURIComponent(im.svg)));
-          return `<div class="imgcard"><div class="bar"><h3>${escapeHtml(im.title)}</h3>`+
-            `<a href="data:image/svg+xml;base64,${b64}" download="${im.slug}.svg">⬇ SVG</a></div>${im.svg}</div>`;
-        }).join("");
+        const imgs = (d.images||[]).map(im => imgCard(im)).join("");
         $("output").innerHTML = imgs +
           `<table><tr><th>Módulo afetado</th><th>SHA-256</th><th>Origem/CVE</th></tr>`+
           d.matches.map(m=>`<tr><td>${escapeHtml(m.name||"")}<br><code class="mono">${escapeHtml(m.uefi_class||m.type||"")}</code></td>`+
-            `<td><code class="mono">${m.hash}</code></td>`+
+            `<td><code class="mono">${m.hash}</code><br><code class="mono">(${escapeHtml(m.hash_kind||"raw")})</code></td>`+
             `<td>${escapeHtml(m.revocation.cve||m.revocation.source||"")} ${escapeHtml(m.revocation.severity||"")}</td></tr>`).join("")+
           `</table>`;
       } else {
@@ -237,6 +229,14 @@ $("run").onclick = async () => {
 
 function escapeHtml(s){ return (s==null?"":String(s)).replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// card de imagem: o título já vem embutido no próprio SVG, então a barra
+// superior carrega apenas o link de download (evita título duplicado)
+function imgCard(im){
+  const b64 = btoa(unescape(encodeURIComponent(im.svg)));
+  return `<div class="imgcard"><div class="bar"><span></span>`+
+    `<a href="data:image/svg+xml;base64,${b64}" download="${im.slug}.svg">⬇ baixar ${im.slug}.svg</a></div>${im.svg}</div>`;
+}
 </script>
 </body>
 </html>

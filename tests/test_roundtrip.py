@@ -130,10 +130,44 @@ def test_revocation() -> None:
     try:
         esl = revocation.scan(doc, [esl_path])
         check(len(esl["matches"]) == 1, f"ESL list: 1 match (got {len(esl['matches'])})")
-        check(esl["matches"][0]["revocation"].get("signature_owner") is not None,
-              "ESL match carries signature_owner")
+        owner = esl["matches"][0]["revocation"].get("signature_owner")
+        check(owner == "00000000-0000-0000-0000-000000000000",
+              f"ESL signature_owner formatted as canonical GUID (got {owner!r})")
     finally:
         esl_path.unlink(missing_ok=True)
+
+
+def test_demo_firmware_audit() -> None:
+    print("[synthetic demo firmware + bootkit-inspired known-bad lists]")
+    fw = SAMPLES / "demo-firmware.bin"
+    doc = firmware.generate(str(fw), name="demo-firmware", engine="builtin")
+    pes = [c for c in doc.flat_components()
+           if c.get_property("uefi:class") == "PEExecutable"]
+    check(len(pes) == 6, f"demo firmware: 6 PE modules (got {len(pes)})")
+    names = {c.name for c in pes}
+    check({"BootMgrShim", "NvramCfgDxe", "LogoRenderDxe"} <= names,
+          "module names recovered from embedded PDB paths")
+
+    txt = revocation.scan(doc, [SAMPLES / "demo-bootkits.txt"])
+    check(len(txt["matches"]) == 3,
+          f"bootkit TXT list: 3 matches (got {len(txt['matches'])})")
+    check(txt["matches_by_severity"] == {"critical": 1, "high": 2},
+          f"severity summary (got {txt['matches_by_severity']})")
+    check(all(m["hash_kind"] == "raw" for m in txt["matches"]),
+          "matches report hash_kind")
+    check(any(m["revocation"].get("cve") == "CVE-2022-21894"
+              for m in txt["matches"]), "CVE metadata carried into the report")
+
+    js = revocation.scan(doc, [SAMPLES / "demo-bootkits.json"])
+    check(len(js["matches"]) == 3,
+          f"bootkit JSON list: 3 matches (got {len(js['matches'])})")
+    check(any(m["revocation"].get("advisory") for m in js["matches"]),
+          "JSON list keeps advisory URLs")
+
+    matched = {m["hash"] for m in txt["matches"]}
+    imgs = visualize.render_contamination(doc, matched)
+    check(len(imgs) == 1 and "BootMgrShim" in imgs[0][2],
+          "contamination map names the affected modules")
 
 
 def test_contamination() -> None:
@@ -156,7 +190,8 @@ def test_contamination() -> None:
 
 def main() -> int:
     for t in (test_format_matrix, test_native_tree, test_firmware_builtin,
-              test_visualize, test_revocation, test_contamination):
+              test_visualize, test_revocation, test_contamination,
+              test_demo_firmware_audit):
         t()
     print(f"\n{_passed} passed, {_failed} failed")
     return 1 if _failed else 0

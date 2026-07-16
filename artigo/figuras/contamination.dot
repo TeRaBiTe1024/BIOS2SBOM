@@ -2,15 +2,11 @@ digraph sbom {
   graph [rankdir=LR, bgcolor=white, fontname="Helvetica"];
   node  [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=10];
   edge  [color="#90a4ae"];
-  n1 [label="demo-native", fillcolor="#fb8c00"];
-  n2 [label="FirmwareVolumeFinder", fillcolor="#fb8c00"];
+  n1 [label="demo-firmware", fillcolor="#fb8c00"];
+  n2 [label="BootMgrShim  !", fillcolor="#e53935"];
   n1 -> n2;
-  n3 [label="FirmwareVolume", fillcolor="#fb8c00"];
-  n2 -> n3;
-  n4 [label="FirmwareFileSystem", fillcolor="#fb8c00"];
-  n3 -> n4;
-  n5 [label="FirmwareFileSystemFile:9e21f  !\n9e21fd93…", fillcolor="#e53935"];
-  n4 -> n5;
-  n6 [label="FirmwareFileSystemFile:f7fde  !\nf7fde4a6…", fillcolor="#e53935"];
-  n4 -> n6;
+  n3 [label="NvramCfgDxe  !", fillcolor="#e53935"];
+  n1 -> n3;
+  n4 [label="LogoRenderDxe  !", fillcolor="#e53935"];
+  n1 -> n4;
 }

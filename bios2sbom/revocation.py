@@ -39,6 +39,14 @@ def _norm(h: str) -> str:
     return h[2:] if h.startswith("0x") else h
 
 
+def _guid_str(b: bytes) -> str:
+    """Format 16 raw bytes as a canonical mixed-endian UEFI GUID string."""
+    return (f"{int.from_bytes(b[0:4], 'little'):08x}-"
+            f"{int.from_bytes(b[4:6], 'little'):04x}-"
+            f"{int.from_bytes(b[6:8], 'little'):04x}-"
+            f"{b[8:10].hex()}-{b[10:16].hex()}")
+
+
 def load_txt(path: Path) -> list[dict]:
     out: list[dict] = []
     for ln, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -91,11 +99,7 @@ def load_json(path: Path) -> list[dict]:
 def _strip_authentication2(raw: bytes) -> bytes:
     if len(raw) < 40 or raw[22:24] != b"\xf1\x0e":
         return raw
-    cert_guid = (
-        f"{int.from_bytes(raw[24:28], 'little'):08x}-"
-        f"{int.from_bytes(raw[28:30], 'little'):04x}-"
-        f"{int.from_bytes(raw[30:32], 'little'):04x}-"
-        f"{raw[32:34].hex()}-{raw[34:40].hex()}")
+    cert_guid = _guid_str(raw[24:40])
     if cert_guid.lower() != EFI_CERT_TYPE_PKCS7_GUID:
         return raw
     dw_length = int.from_bytes(raw[16:20], "little")
@@ -112,12 +116,7 @@ def load_esl(path: Path) -> list[dict]:
     out: list[dict] = []
     off = 0
     while off + 28 <= len(raw):
-        b = raw[off:off + 16]
-        sig_type = (
-            f"{int.from_bytes(b[0:4], 'little'):08x}-"
-            f"{int.from_bytes(b[4:6], 'little'):04x}-"
-            f"{int.from_bytes(b[6:8], 'little'):04x}-"
-            f"{b[8:10].hex()}-{b[10:16].hex()}")
+        sig_type = _guid_str(raw[off:off + 16])
         list_size, header_size, sig_size = struct.unpack_from("<III", raw, off + 16)
         if list_size < 28 or off + list_size > len(raw):
             break
@@ -128,7 +127,7 @@ def load_esl(path: Path) -> list[dict]:
                 if len(entry) < 48:
                     break
                 out.append({"hash": entry[16:48].hex(), "source": path.name,
-                            "signature_owner": entry[:16].hex()})
+                            "signature_owner": _guid_str(entry[:16])})
         else:
             sys.stderr.write(f"[{path.name}] skip non-SHA256 list type {sig_type}\n")
         off += list_size
@@ -162,17 +161,24 @@ def scan(doc: Document, list_paths: list[Path]) -> dict:
     n_components = 0
     for comp in doc.flat_components():
         n_components += 1
+        auth_value = comp.get_property("uefi:authenticode-sha256")
         for h in comp.hashes:
             if h.alg == "SHA-256" and h.value in revocations:
                 for rec in revocations[h.value]:
                     matches.append({
                         "hash": h.value,
+                        "hash_kind": "authenticode" if h.value == auth_value
+                                     else "raw",
                         "name": comp.name,
                         "type": comp.comp_type,
                         "uefi_class": comp.get_property("uefi:class"),
                         "guid": comp.get_property("uefi:guid"),
                         "revocation": rec,
                     })
+    by_severity: dict[str, int] = {}
+    for m in matches:
+        sev = m["revocation"].get("severity", "unspecified")
+        by_severity[sev] = by_severity.get(sev, 0) + 1
     return {
         "sbom_name": doc.name,
         "source_format": doc.source_format,
@@ -181,4 +187,5 @@ def scan(doc: Document, list_paths: list[Path]) -> dict:
         "revocation_lists": [str(p) for p in list_paths],
         "revocation_entries_loaded": sum(len(v) for v in revocations.values()),
         "matches": matches,
+        "matches_by_severity": by_severity,
     }
