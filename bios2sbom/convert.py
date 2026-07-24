@@ -95,6 +95,10 @@ def detect(data: bytes) -> str:
 
 def load(data: bytes, hint: Optional[str] = None, name: str = "sbom") -> Document:
     """Parse SBOM bytes into a canonical Document, autodetecting the format."""
+    # Tolerate a leading UTF-8 BOM: it is added by, e.g., PowerShell's ">"
+    # redirection and would otherwise break json.loads / XML parsing.
+    if data[:3] == b"\xef\xbb\xbf":
+        data = data[3:]
     fmt = canonical_format(hint) if hint else detect(data)
     if fmt == "cyclonedx-json":
         return cyclonedx.read_json(data.decode("utf-8"))

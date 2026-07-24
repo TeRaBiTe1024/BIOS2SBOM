@@ -1,0 +1,29 @@
+# cert-uefi-parser (CERT/SEI): correcoes para geracao de SBOM
+#
+# Duas correcoes de uma linha no uefi_parser/uefi.py da fonte do GitHub:
+#  (1) remove um `raise` de depuracao esquecido em EfiCompressionHeader.analyze,
+#      que tornava fatal a falha de descompressao de UMA secao (aborta o SBOM
+#      inteiro). Necessario para imagens .BIO da Intel.
+#  (2) FirmwareFileSystemFile.sbom_fields referencia 'hash', mas o atributo e
+#      'fshash'; sem isso a emissao do SBOM levanta AttributeError.
+#
+# Aplicar (fuzzy) a partir da raiz do fonte do parser ou do site-packages:
+#     patch -p1 < cert-uefi-parser-fixes.patch
+
+--- a/uefi_parser/uefi.py
++++ b/uefi_parser/uefi.py
+@@ -336,7 +336,6 @@
+             try:
+                 (self.decompressed_data, self.algo) = sloppy_decompress(self._compressed_data)
+             except Exception:
+-                raise
+                 self.decompressed_data = None
+                 #self.decompressed_data = b''
+                 self.algo = EfiCompression.FAILED
+@@ -911,5 +911,5 @@
+     ]
+ 
+-    sbom_fields = ["guid", "hash", "data"]
++    sbom_fields = ["guid", "fshash", "data"]
+ 
+     @property

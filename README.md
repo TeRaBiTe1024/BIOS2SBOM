@@ -29,6 +29,8 @@ BIOS2SBOM-Toolkit/
 ├── LICENSE                   licença (MIT) do código original
 ├── THIRD_PARTY.md            componentes de terceiros e especificações citadas
 ├── pyproject.toml            metadados do pacote e pontos de entrada
+├── Dockerfile                imagem pronta para a alta fidelidade (parser CERT/SEI)
+├── patches/                  correções de uma linha aplicadas ao parser de terceiros
 ├── bios2sbom/                pacote Python da ferramenta
 │   ├── model.py              modelo canônico (representação intermediária)
 │   ├── convert.py            detecção de formato e orquestração da conversão
@@ -98,16 +100,17 @@ opcionais e suas dependências são:
 
 | Recurso opcional | Dependência | Versão de referência | Efeito quando ausente |
 | ---------------- | ----------- | -------------------- | --------------------- |
-| Parse de BIOS em alta fidelidade | `cert-uefi-parser`, `cert-uefi-support` | 1.0.7 | A ferramenta usa o motor embutido (varredura de imagens PE), de menor granularidade. |
+| Parse de BIOS em alta fidelidade | `cert-uefi-parser` (fonte do GitHub) + `cert-uefi-support` | GitHub | A ferramenta usa o motor embutido (varredura de imagens PE), de menor granularidade. Requer o patch de `patches/`; a forma pronta é o `Dockerfile` (ver a nota ao fim da seção Experimentos). |
 | Authenticode SHA-256 (casamento com `dbx` da Microsoft) | `pefile` | mais recente | Somente o SHA-256 cru é calculado por módulo PE. |
 | Codificação binária CoSWID/uSWID | `uswid` | mais recente | CoSWID/uSWID fica indisponível; CycloneDX, SPDX e SWID continuam funcionando. |
 
 Instalação dos extras (opcional):
 
 ```bash
-pip install ".[firmware]"      # cert-uefi-parser + cert-uefi-support + pefile
-pip install ".[coswid]"        # uswid
-pip install ".[authenticode]"  # pefile
+pip install ".[coswid]"        # uswid (CoSWID/uSWID)
+pip install ".[authenticode]"  # pefile (Authenticode)
+# alta fidelidade (parser da CERT/SEI): ver "Nota sobre a alta fidelidade" —
+# usa o fonte do GitHub + patch; a forma reproduzivel e o Dockerfile.
 ```
 
 Todos os componentes de terceiros, suas licenças e o que foi adaptado estão
@@ -175,7 +178,7 @@ python tests/test_roundtrip.py
 ```
 
 Resultado esperado: a conversão imprime um documento SPDX 2.3 válido; a suíte
-imprime `37 passed, 0 failed`. O tempo total é inferior a cinco segundos.
+imprime `38 passed, 0 failed`. O tempo total é inferior a cinco segundos.
 
 # Experimentos
 
@@ -235,8 +238,9 @@ Resultado esperado: mensagem `built-in scan: 6 PE images` no stderr e
 `6 componentes` no stdout. Os módulos aparecem com seus nomes de build
 (`CoreDxe`, `BootMgrShim`, `NvramCfgDxe`, `LogoRenderDxe`, `UsbCoreDxe`,
 `NetworkStackDxe`), recuperados do caminho PDB embarcado em cada PE. Com o
-extra `.[firmware]` instalado, use `--engine cert` para o parse completo em
-firmware real. Como referência de escala: na imagem Lenovo de 16 MiB citada no
+parser da CERT/SEI disponível (ver a "Nota sobre a alta fidelidade" ao fim
+desta seção), use `--engine cert` para o parse estrutural completo em firmware
+real. Como referência de escala: na imagem Lenovo de 16 MiB citada no
 artigo, o motor embutido identifica 70 imagens PE (hash da imagem completa
 `33eabe9a0b67f96a58d107fd97455b35dc17bc75e9516a1c538551de48f14996`). Tempo:
 poucos segundos. Recursos: < 300 MB.
@@ -393,17 +397,42 @@ leva de 0,7 a 2,5 s (2,5 s na imagem de 16 MiB), incluída a inicialização do
 contêiner. A auditoria contra o `dbx` não retorna correspondência em nenhuma
 imagem real, o resultado esperado para firmware de fabricante em canal oficial.
 
-### Nota sobre a alta fidelidade
+### Nota sobre a alta fidelidade (parser da CERT/SEI)
 
-O parser da CERT/SEI é opcional (`pip install ".[firmware]"`). Onde ele exige
-uma cadeia de compilação indisponível (por exemplo, Windows sem MSVC),
-execute-o em um contêiner e alimente sua árvore nativa à ferramenta com
-`-f uefi-native`. Em duas seções de cada placa Intel, uma variante de
-compressão específica da Intel não é decodificada pelo parser; elas são
-registradas como blocos opacos e o parse prossegue com o resto da árvore. As
-BIOS legadas anteriores ao UEFI (Award/AMI de 1996 a 2004) e o ROM de GPU
-NVIDIA foram testados, mas ficam fora do escopo da avaliação do artigo (sem
-volumes UEFI).
+Sem o parser da CERT/SEI, a ferramenta usa o motor embutido; com ele, o
+`--engine cert` reconstrói a árvore completa. O parser precisa do fonte oficial
+no **GitHub** (o pacote `cert-uefi-parser` no PyPI é uma build antiga e
+incompleta) e de **duas correções de uma linha** para gerar SBOM, reunidas em
+`patches/cert-uefi-parser-fixes.patch`: (1) remove um `raise` de depuração que
+tornava fatal a falha de descompressão de uma única seção (aborta o SBOM
+inteiro), necessário para as imagens `.BIO` da Intel; e (2) alinha o campo
+`sbom_fields` (`hash` para `fshash`), sem o qual a emissão do SBOM levanta
+`AttributeError`.
+
+A forma reproduzível de ter tudo pronto é o `Dockerfile` deste repositório, que
+instala o `cert-uefi-support` (wheel Linux, sem compilador), clona o parser do
+GitHub e aplica o patch:
+
+```bash
+docker build -t bios2sbom-hifi .
+docker run --rm -v "$PWD:/work" bios2sbom-hifi \
+    generate -i /work/<imagem> --engine cert -t cyclonedx-json -o /work/hifi.cdx.json
+```
+
+Para instalar no host (Linux/macOS, ou Windows com o *C++ Build Tools*):
+
+```bash
+pip install cert-uefi-support pefile
+pip install "git+https://github.com/cmu-sei/cert-uefi-parser"
+SITE=$(python -c "import uefi_parser,os;print(os.path.dirname(os.path.dirname(uefi_parser.__file__)))")
+patch -p1 -d "$SITE" < patches/cert-uefi-parser-fixes.patch
+```
+
+Em duas seções de cada placa Intel, uma variante de compressão específica da
+Intel não é decodificada pelo parser; elas são registradas como blocos opacos e
+o parse prossegue com o resto da árvore. As BIOS legadas anteriores ao UEFI
+(Award/AMI de 1996 a 2004) e o ROM de GPU NVIDIA foram testados, mas ficam fora
+do escopo da avaliação do artigo (sem volumes UEFI).
 
 # LICENSE
 

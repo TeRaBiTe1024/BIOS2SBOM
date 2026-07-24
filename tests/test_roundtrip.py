@@ -54,6 +54,8 @@ def test_format_matrix() -> None:
     src = (SAMPLES / "demo.cdx.json").read_bytes()
     base = C.load(src)
     check(base.stats()["distinct_sha256"] == 2, "CycloneDX load: 2 distinct sha256")
+    check(C.load(b"\xef\xbb\xbf" + src).stats()["distinct_sha256"] == 2,
+          "input with a UTF-8 BOM (e.g. PowerShell '>') is tolerated")
     targets = ["cyclonedx-json", "cyclonedx-xml", "spdx-json", "spdx-tv", "swid"]
     for t in targets:
         out = C.dump(base, t)

@@ -5,7 +5,28 @@ segue a ideia geral do [Keep a Changelog](https://keepachangelog.com/pt-BR/).
 
 ## 1.2.1 (2026-07-24)
 
+### Adicionado
+
+- **Reprodutibilidade da alta fidelidade** a partir do repositório público:
+  `patches/cert-uefi-parser-fixes.patch` (duas correções de uma linha no parser
+  da CERT/SEI, necessárias para a geração de SBOM) e um `Dockerfile` que instala
+  o parser a partir do fonte do GitHub, aplica o patch e habilita `--engine
+  cert`. Verificado reproduzindo os números do artigo (Lenovo 325, Intel 99 e
+  65 artefatos). O pacote `cert-uefi-parser` do PyPI é uma build antiga e
+  incompleta; o extra `.[firmware]` passou a apontar para o fonte do GitHub.
+
 ### Corrigido
+
+- **Aceitar saída do parser com código de retorno não-zero.** O parser da
+  CERT/SEI pode terminar com código 1 após registrar falhas não-fatais de
+  descompressão por seção (por exemplo, nas imagens Intel) e ainda assim emitir
+  um SBOM válido. O `firmware.py` passou a aceitar a saída quando ela começa
+  como JSON, tratando como falha apenas uma saída vazia ou não-JSON.
+- **Tolerância a BOM (UTF-8) na entrada**. Um SBOM ou árvore nativa gravado com
+  BOM (por exemplo, pela redireção `>` do PowerShell no Windows) fazia o
+  `json.loads`/parse XML falhar com "Unexpected UTF-8 BOM". O `convert.load`
+  passou a remover um BOM inicial, de modo que arquivos gerados em qualquer
+  shell são lidos. Suíte: 38 verificações.
 
 - **Exportação e leitura CoSWID/uSWID com o `uswid` recente (0.6.x)**. O escritor
   não fornecia `software_version` nem uma entidade (`tagCreator`) por componente,
@@ -14,9 +35,8 @@ segue a ideia geral do [Keep a Changelog](https://keepachangelog.com/pt-BR/).
   componente recebe uma versão neutra (`0`) quando não tem uma e a entidade
   `UFAM/ICOMP`. O leitor passou a iterar o container diretamente (as versões
   atuais não expõem mais `.components`) e a normalizar o nome do algoritmo
-  (`sha256` para `SHA-256`), de modo que o round-trip CoSWID preserva os hashes.
-  Suíte de testes: 37 verificações (round-trip via CoSWID incluído quando o
-  `uswid` está presente).
+  (`sha256` para `SHA-256`), de modo que o round-trip CoSWID preserva os hashes
+  (teste incluído quando o `uswid` está presente).
 
 ## 1.2.0 (2026-07-20)
 

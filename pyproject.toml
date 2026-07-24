@@ -23,8 +23,16 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-# Full-fidelity BIOS parsing via cert-uefi-parser (CERT/SEI, CMU).
-firmware = ["cert-uefi-parser", "cert-uefi-support", "pefile"]
+# Full-fidelity BIOS parsing via the CERT/SEI parser (CMU). Use the GitHub
+# source: the `cert-uefi-parser` package on PyPI is an old, broken build. The
+# parser also needs the fixes in patches/cert-uefi-parser-fixes.patch applied
+# after install; the provided Dockerfile does the whole setup (see the README,
+# section "Reprodução da avaliação do artigo").
+firmware = [
+    "cert-uefi-parser @ git+https://github.com/cmu-sei/cert-uefi-parser",
+    "cert-uefi-support",
+    "pefile",
+]
 # Binary CoSWID/uSWID encoding via the fwupd uswid reference library.
 coswid = ["uswid"]
 # Authenticode SHA-256 (for matching Microsoft dbx) via pefile.

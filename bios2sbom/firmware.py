@@ -59,12 +59,17 @@ def _run_cert_parser(path: Path) -> Optional[str]:
     except Exception as exc:
         sys.stderr.write(f"[firmware] cert-uefi-parser invocation failed: {exc}\n")
         return None
-    if proc.returncode != 0 or not proc.stdout.strip():
-        sys.stderr.write(
-            f"[firmware] cert-uefi-parser returned {proc.returncode}; "
-            f"stderr: {proc.stderr[:400].decode('utf-8', 'replace')}\n")
-        return None
-    return proc.stdout.decode("utf-8", "replace")
+    out = proc.stdout.decode("utf-8", "replace")
+    # The parser can exit non-zero after logging non-fatal per-section errors
+    # (e.g. a section whose compression it cannot decode) while still emitting a
+    # usable SBOM tree on stdout. Accept any stdout that begins as JSON; only an
+    # empty or non-JSON stdout (e.g. a traceback) is treated as a real failure.
+    if out.lstrip()[:1] in ("{", "["):
+        return out
+    sys.stderr.write(
+        f"[firmware] cert-uefi-parser returned {proc.returncode}; "
+        f"stderr: {proc.stderr[:400].decode('utf-8', 'replace')}\n")
+    return None
 
 
 def _iter_pe_images(blob: bytes):
