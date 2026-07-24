@@ -10,12 +10,3 @@ dist/
 _demo_out/
 tests/_tmp*.bin
 tests/_tmp*.esl
-
-# article build products (keep .tex/.bib/figures)
-artigo/*.aux
-artigo/*.log
-artigo/*.out
-artigo/*.bbl
-artigo/*.blg
-artigo/*.dvi
-artigo/*.toc

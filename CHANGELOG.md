@@ -3,6 +3,34 @@
 Todas as mudanças relevantes da ferramenta são registradas aqui. O formato
 segue a ideia geral do [Keep a Changelog](https://keepachangelog.com/pt-BR/).
 
+## 1.2.1 (2026-07-24)
+
+### Corrigido
+
+- **Exportação e leitura CoSWID/uSWID com o `uswid` recente (0.6.x)**. O escritor
+  não fornecia `software_version` nem uma entidade (`tagCreator`) por componente,
+  campos que as versões atuais do `uswid` exigem, o que fazia `convert -t coswid`
+  falhar com "uswid is installed but its save API could not be used". Agora cada
+  componente recebe uma versão neutra (`0`) quando não tem uma e a entidade
+  `UFAM/ICOMP`. O leitor passou a iterar o container diretamente (as versões
+  atuais não expõem mais `.components`) e a normalizar o nome do algoritmo
+  (`sha256` para `SHA-256`), de modo que o round-trip CoSWID preserva os hashes.
+  Suíte de testes: 37 verificações (round-trip via CoSWID incluído quando o
+  `uswid` está presente).
+
+## 1.2.0 (2026-07-20)
+
+### Adicionado
+
+- **Orientação horizontal na visualização** (`visualize --orient horizontal`):
+  as imagens de árvore (visão geral e detalhes por escala) podem ser emitidas
+  com a profundidade em linhas e os irmãos lado a lado, produzindo uma imagem
+  larga e baixa, útil para impressão e para figuras de artigo. O layout
+  vertical continua sendo o padrão. A opção está disponível na CLI
+  (`--orient {vertical,horizontal}`) e nas funções `visualize.render` e
+  `visualize.write_images` (parâmetro `orient`). A figura de visão geral do
+  artigo passou a usar essa orientação. Suíte de testes: 36 verificações.
+
 ## 1.1.0 (2026-07-15)
 
 ### Adicionado

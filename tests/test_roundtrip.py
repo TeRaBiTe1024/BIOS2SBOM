@@ -71,6 +71,15 @@ def test_format_matrix() -> None:
                       for c in reloaded.flat_components()),
                   "swid: cpe preserved through extension namespace")
 
+    # CoSWID/uSWID is optional (needs the uswid library); exercise it when present
+    from bios2sbom.formats import coswid as _coswid
+    if _coswid.available():
+        blob = C.dump(base, "coswid")
+        reloaded = _coswid.read_bytes(blob)
+        hashes = reloaded.distinct_hashes("SHA-256")
+        check(HASH_A in hashes and HASH_B in hashes,
+              "round-trip via coswid: both hashes preserved")
+
 
 def test_native_tree() -> None:
     print("[native cert-uefi-parser tree]")

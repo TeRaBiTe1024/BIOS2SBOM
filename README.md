@@ -53,8 +53,7 @@ BIOS2SBOM-Toolkit/
 │   ├── demo-bootkits.txt     lista known-bad inspirada em bootkits reais
 │   ├── demo-bootkits.json    a mesma lista, com URLs de advisories
 │   └── make_demo_firmware.py gerador determinístico dos três arquivos acima
-├── tests/                    testes funcionais (executáveis sem pytest)
-└── artigo/                   fontes LaTeX do artigo (modelo SBC)
+└── tests/                    testes funcionais (executáveis sem pytest)
 ```
 
 O histórico de melhorias da ferramenta, versão a versão, está em
@@ -176,7 +175,7 @@ python tests/test_roundtrip.py
 ```
 
 Resultado esperado: a conversão imprime um documento SPDX 2.3 válido; a suíte
-imprime `36 passed, 0 failed`. O tempo total é inferior a cinco segundos.
+imprime `37 passed, 0 failed`. O tempo total é inferior a cinco segundos.
 
 # Experimentos
 
@@ -335,6 +334,76 @@ o resultado traz o mapa de contaminação embutido e a tabela de correspondênci
 com o módulo afetado, o hash casado (e o tipo de casamento) e o CVE com a
 severidade. O rodapé indica quais recursos opcionais estão disponíveis no
 ambiente.
+
+## Reprodução da avaliação do artigo (Seção 4): firmware real
+
+As reivindicações acima usam apenas a amostra sintética e são autossuficientes.
+A avaliação da Seção 4 do artigo (Tabela 1 e tempos) usa, além dela, quatro
+imagens de firmware **reais**, o `dbx` oficial da Microsoft e o parser de alta
+fidelidade. Esses materiais são externos e **não acompanham o repositório**, de
+modo que este experimento é opcional.
+
+### Corpus e como obtê-lo
+
+| Imagem (ano), tamanho | Origem |
+| --------------------- | ------ |
+| Gigabyte GA-P35-DS3R F5 (2007), 1 MiB | VOGONS Vintage Driver Library, `fileid=1201` |
+| Intel D945GCLF (2008), 1,3 MiB | VOGONS, `fileid=1209` |
+| Intel DG35EC (2008), 0,9 MiB | VOGONS, `fileid=1208` |
+| Lenovo ThinkSystem 2.52, 16 MiB | download público do fabricante (`lnvgy_fw_uefi_pse144o-2.52_anyos_32-64.bin`) |
+| Amostra sintética, 64 KiB | `samples/demo-firmware.bin` (neste repositório) |
+
+Os arquivos da VOGONS (<https://vogonsdrivers.com/index.php?catid=31>) são
+baixados usando a página da categoria como *referer*, por exemplo:
+
+```bash
+curl -sL -e "https://vogonsdrivers.com/index.php?catid=31" \
+    -o intel-d945gclf.zip "https://vogonsdrivers.com/files/downloader.php?fileid=1209"
+```
+
+O `DBXUpdate-amd64.bin` (dbx oficial amd64) vem de
+<https://uefi.org/revocationlistfile> ou do repositório `secureboot_objects`.
+
+### Comandos (por imagem)
+
+```bash
+# para cada imagem real: motor embutido + auditoria contra o dbx oficial
+python -m bios2sbom generate -i <imagem> --engine builtin -t cyclonedx-json -o out.cdx.json
+python -m bios2sbom scan     -i out.cdx.json -l DBXUpdate-amd64.bin
+
+# alta fidelidade (requer o cert-uefi-parser; ver a nota abaixo)
+python -m bios2sbom generate -i <imagem> --engine cert -t cyclonedx-json -o hifi.cdx.json
+```
+
+A última linha da tabela (amostra sintética contra a lista *known-bad*) é o
+cenário já reproduzido na Reivindicação #4.
+
+### Resultado esperado (Tabela 1 do artigo)
+
+| Imagem | PE (nomeados) | Alta fidelidade | Casamentos |
+| ------ | ------------- | --------------- | ---------- |
+| Gigabyte GA-P35-DS3R | 2 (2, ambos `MEMINIT`) | 0 (Award, sem volume UEFI) | 0 |
+| Intel D945GCLF | 17 (0) | 99 artefatos, 7 classes | 0 |
+| Intel DG35EC | 19 (0) | 65 artefatos, 6 classes | 0 |
+| Lenovo 16 MiB | 70 (69) | 325 artefatos, 7 classes | 0 de 431 entradas do dbx |
+| Amostra sintética | 6 (6) | 2 (apenas o volume) | 3 de 3 (código de saída 1) |
+
+Tempos: o motor embutido conclui em menos de 0,3 s por imagem; a alta fidelidade
+leva de 0,7 a 2,5 s (2,5 s na imagem de 16 MiB), incluída a inicialização do
+contêiner. A auditoria contra o `dbx` não retorna correspondência em nenhuma
+imagem real, o resultado esperado para firmware de fabricante em canal oficial.
+
+### Nota sobre a alta fidelidade
+
+O parser da CERT/SEI é opcional (`pip install ".[firmware]"`). Onde ele exige
+uma cadeia de compilação indisponível (por exemplo, Windows sem MSVC),
+execute-o em um contêiner e alimente sua árvore nativa à ferramenta com
+`-f uefi-native`. Em duas seções de cada placa Intel, uma variante de
+compressão específica da Intel não é decodificada pelo parser; elas são
+registradas como blocos opacos e o parse prossegue com o resto da árvore. As
+BIOS legadas anteriores ao UEFI (Award/AMI de 1996 a 2004) e o ROM de GPU
+NVIDIA foram testados, mas ficam fora do escopo da avaliação do artigo (sem
+volumes UEFI).
 
 # LICENSE
 

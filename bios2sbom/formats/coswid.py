@@ -39,8 +39,9 @@ def _require():
 
 
 def _alg_name(alg_id) -> str:
-    name = str(getattr(alg_id, "name", alg_id))
-    return name.replace("_", "-").upper()
+    name = str(getattr(alg_id, "name", alg_id)).replace("_", "-").upper()
+    return {"SHA256": "SHA-256", "SHA384": "SHA-384",
+            "SHA512": "SHA-512"}.get(name, name)
 
 
 def read_bytes(blob: bytes, name: str = "coswid") -> Document:
@@ -65,7 +66,9 @@ def read_bytes(blob: bytes, name: str = "coswid") -> Document:
     except Exception as exc:
         raise RuntimeError(f"{_HINT}\n(underlying error: {exc})") from exc
 
-    components = list(getattr(container, "components", []) or [container])
+    # uswid containers are iterable over their components; older versions also
+    # exposed a `.components` attribute, so fall back to it when present.
+    components = list(container) or list(getattr(container, "components", []) or [container])
     root = Component(name=name, comp_type="firmware", ref=f"root:{name}")
     for c in components:
         comp = Component(
@@ -95,8 +98,15 @@ def write_bytes(doc: Document) -> bytes:
         try:
             c.tag_id = comp.ref
             c.software_name = comp.name
-            if comp.version:
-                c.software_version = comp.version
+            # uswid requires a software_version to serialise CoSWID; firmware
+            # modules usually have none, so fall back to a neutral placeholder.
+            c.software_version = comp.version or "0"
+            # uswid also requires at least one entity (a tag creator) per
+            # component; use the tool's identity, as in the SWID writer.
+            c.add_entity(uswid.uSwidEntity(
+                name="UFAM/ICOMP",
+                regid="https://icomp.ufam.edu.br/ns/biosbom/1.0",
+                roles=[uswid.uSwidEntityRole.TAG_CREATOR]))
         except Exception:
             pass
         ph = comp.primary_hash("SHA-256")
