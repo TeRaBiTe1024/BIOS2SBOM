@@ -176,7 +176,7 @@ python tests/test_roundtrip.py
 ```
 
 Resultado esperado: a conversão imprime um documento SPDX 2.3 válido; a suíte
-imprime `35 passed, 0 failed`. O tempo total é inferior a cinco segundos.
+imprime `36 passed, 0 failed`. O tempo total é inferior a cinco segundos.
 
 # Experimentos
 
@@ -260,6 +260,16 @@ Resultado esperado: o diretório `viz/` contém `overview.svg`, várias
 `scale-NN.svg` e `types.svg` (arquivos SVG válidos, abríveis em qualquer
 navegador). As mesmas imagens aparecem na aba **Visualizar** da interface web.
 Tempo: poucos segundos.
+
+Por padrão as árvores são desenhadas na vertical (profundidade em colunas,
+imagem alta). Com `--orient horizontal` a profundidade fica em linhas e os
+irmãos lado a lado, produzindo uma imagem larga e baixa, mais adequada para
+impressão e para figuras de artigo:
+
+```bash
+python -m bios2sbom visualize -i samples/demo-firmware.bin \
+    -f firmware --engine builtin -o viz --orient horizontal
+```
 
 ## Reivindicação #4: Auditoria contra listas de revogação e de módulos vulneráveis
 

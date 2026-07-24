@@ -53,6 +53,11 @@ BOX_H = 30
 PAD_X = 24
 PAD_Y = 24
 
+# horizontal orientation: depth grows downwards, siblings spread sideways,
+# producing a wide and short image (useful for print layouts)
+H_COL_W = 210
+H_ROW_H = 74
+
 # contamination colours: a directly matched (vulnerable/revoked) module and the
 # container path along which its contamination propagates up to the root.
 _CONTAM_HIT = "#e53935"
@@ -143,10 +148,23 @@ def _layout(node: _Node, counter: list[int]) -> None:
     node.y = (node.children[0].y + node.children[-1].y) // 2
 
 
+def _layout_h(node: _Node, counter: list[int]) -> None:
+    node.y = PAD_Y + node.depth * H_ROW_H
+    if not node.children:
+        node.x = PAD_X + counter[0] * H_COL_W
+        counter[0] += 1
+        return
+    for c in node.children:
+        _layout_h(c, counter)
+    node.x = (node.children[0].x + node.children[-1].x) // 2
+
+
 def _emit_svg(root: _Node, title: str,
-              legend: list[tuple[str, str]] | None = None) -> str:
+              legend: list[tuple[str, str]] | None = None,
+              orient: str = "vertical") -> str:
+    horizontal = orient == "horizontal"
     counter = [0]
-    _layout(root, counter)
+    (_layout_h if horizontal else _layout)(root, counter)
     max_depth = [0]
     parts: list[str] = []
     top_pad = 22 if legend else 0
@@ -154,12 +172,20 @@ def _emit_svg(root: _Node, title: str,
     def draw(n: _Node) -> None:
         max_depth[0] = max(max_depth[0], n.depth)
         for c in n.children:
-            x1, y1 = n.x + BOX_W, n.y + BOX_H // 2
-            x2, y2 = c.x, c.y + BOX_H // 2
-            mx = (x1 + x2) // 2
-            parts.append(
-                f'<path d="M{x1},{y1} C{mx},{y1} {mx},{y2} {x2},{y2}" '
-                f'fill="none" stroke="#90a4ae" stroke-width="1"/>')
+            if horizontal:
+                x1, y1 = n.x + BOX_W // 2, n.y + BOX_H
+                x2, y2 = c.x + BOX_W // 2, c.y
+                my = (y1 + y2) // 2
+                parts.append(
+                    f'<path d="M{x1},{y1} C{x1},{my} {x2},{my} {x2},{y2}" '
+                    f'fill="none" stroke="#90a4ae" stroke-width="1"/>')
+            else:
+                x1, y1 = n.x + BOX_W, n.y + BOX_H // 2
+                x2, y2 = c.x, c.y + BOX_H // 2
+                mx = (x1 + x2) // 2
+                parts.append(
+                    f'<path d="M{x1},{y1} C{mx},{y1} {mx},{y2} {x2},{y2}" '
+                    f'fill="none" stroke="#90a4ae" stroke-width="1"/>')
         for c in n.children:
             draw(c)
         label = html.escape(n.label)
@@ -177,8 +203,12 @@ def _emit_svg(root: _Node, title: str,
         parts.append('</g>')
 
     draw(root)
-    width = PAD_X * 2 + (max_depth[0] + 1) * COL_W
-    height = PAD_Y * 2 + counter[0] * ROW_H + 10 + top_pad
+    if horizontal:
+        width = PAD_X * 2 + max(counter[0] - 1, 0) * H_COL_W + BOX_W
+        height = PAD_Y * 2 + max_depth[0] * H_ROW_H + BOX_H + 10 + top_pad
+    else:
+        width = PAD_X * 2 + (max_depth[0] + 1) * COL_W
+        height = PAD_Y * 2 + counter[0] * ROW_H + 10 + top_pad
     header = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
         f'height="{height}" viewBox="0 0 {width} {height}" '
@@ -365,22 +395,29 @@ def to_dot(doc: Document, max_depth: int = 4, max_children: int = 6,
     return "\n".join(lines)
 
 
-def render(doc: Document, max_depth: int = 3, max_children: int = 12
-           ) -> list[tuple[str, str, str]]:
-    """Return a list of (slug, title, svg) images for the document."""
+def render(doc: Document, max_depth: int = 3, max_children: int = 12,
+           orient: str = "vertical") -> list[tuple[str, str, str]]:
+    """Return a list of (slug, title, svg) images for the document.
+
+    orient selects the tree layout: "vertical" (depth in columns, siblings
+    stacked, tall image) or "horizontal" (depth in rows, siblings side by
+    side, wide and short image).
+    """
     images: list[tuple[str, str, str]] = []
     root_comp = _display_root(doc)
 
     overview = _build(root_comp, 0, max_depth, max_children, is_root=True)
     images.append(("overview", f"Overview: {doc.name}",
                    _emit_svg(overview, f"SBOM overview: {doc.name} "
-                             f"({doc.stats()['components']} components)")))
+                             f"({doc.stats()['components']} components)",
+                             orient=orient)))
 
     top = root_comp.children
     for i, child in enumerate(top, 1):
         node = _build(child, 0, max_depth + 2, max_children, is_root=False)
         title = f"Scale {i}: {child.name}"
-        images.append((f"scale-{i:02d}", title, _emit_svg(node, title)))
+        images.append((f"scale-{i:02d}", title,
+                       _emit_svg(node, title, orient=orient)))
         if i >= 12:  # keep the image set bounded
             break
 
@@ -389,11 +426,11 @@ def render(doc: Document, max_depth: int = 3, max_children: int = 12
 
 
 def write_images(doc: Document, out_dir: str, max_depth: int = 3,
-                 max_children: int = 12) -> list[str]:
+                 max_children: int = 12, orient: str = "vertical") -> list[str]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     written: list[str] = []
-    for slug, _title, svg in render(doc, max_depth, max_children):
+    for slug, _title, svg in render(doc, max_depth, max_children, orient):
         path = out / f"{slug}.svg"
         path.write_text(svg, encoding="utf-8")
         written.append(str(path))

@@ -117,6 +117,23 @@ def test_visualize() -> None:
     check(all(svg.startswith("<svg") for _s, _t, svg in images), "all outputs are SVG")
     check(any("firmware" not in t.lower() or True for _s, t, _svg in images), "images titled")
 
+    def dims(svg: str) -> tuple[int, int]:
+        w = int(svg.split('width="', 1)[1].split('"', 1)[0])
+        h = int(svg.split('height="', 1)[1].split('"', 1)[0])
+        return w, h
+
+    # a shallow tree with many siblings (the firmware-overview shape):
+    # vertical stacks the siblings (tall), horizontal spreads them (wide)
+    from bios2sbom.model import Component, Document
+    flat = Document(name="flat", source_format="test")
+    flat.root = Component(name="flat", comp_type="firmware", ref="root:flat")
+    flat.root.children = [Component(name=f"m{i}", comp_type="firmware",
+                                    ref=f"m{i}") for i in range(8)]
+    tall = dims(visualize.render(flat)[0][2])
+    wide = dims(visualize.render(flat, orient="horizontal")[0][2])
+    check(wide[0] > tall[0] and wide[1] < tall[1],
+          f"horizontal overview is wider and shorter ({tall} -> {wide})")
+
 
 def test_revocation() -> None:
     print("[revocation matcher]")

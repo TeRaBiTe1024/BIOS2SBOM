@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 TOOL_NAME = "BIOS2SBOM Toolkit"
-TOOL_VERSION = "1.1.0"
+TOOL_VERSION = "1.2.0"
 TOOL_VENDOR = "UFAM/ICOMP"
 
 # Hash algorithm labels are normalised to the CycloneDX spelling internally

@@ -92,7 +92,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
 def cmd_visualize(args: argparse.Namespace) -> int:
     doc = _load_any(args.input, args.from_fmt, args.name, args.engine)
     written = visualize.write_images(doc, args.output, max_depth=args.max_depth,
-                                     max_children=args.max_children)
+                                     max_children=args.max_children,
+                                     orient=args.orient)
     sys.stderr.write(f"[visualize] wrote {len(written)} image(s) to {args.output}\n")
     for w in written:
         print(w)
@@ -164,6 +165,9 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("-o", "--output", default="viz", help="output directory")
     v.add_argument("--max-depth", type=int, default=3)
     v.add_argument("--max-children", type=int, default=12)
+    v.add_argument("--orient", default="vertical",
+                   choices=["vertical", "horizontal"],
+                   help="tree layout: vertical (tall) or horizontal (wide)")
     v.set_defaults(func=cmd_visualize)
 
     w = sub.add_parser("serve", help="launch the browser interface")
